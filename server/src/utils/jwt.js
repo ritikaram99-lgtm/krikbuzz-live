@@ -19,6 +19,7 @@ export function signToken(user) {
   };
 
   return jwt.sign(payload, getJwtSecret(), {
+    algorithm: 'HS256',
     expiresIn: env.jwtExpiresIn,
   });
 }
@@ -27,5 +28,7 @@ export function signToken(user) {
  * Verify a JWT and return its decoded payload.
  */
 export function verifyToken(token) {
-  return jwt.verify(token, getJwtSecret());
+  return jwt.verify(token, getJwtSecret(), {
+    algorithms: ['HS256'],
+  });
 }

@@ -1,8 +1,10 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import app from '../../src/app.js';
+import { env } from '../../src/config/env.js';
 import { prisma } from '../../src/config/prisma.js';
 import { hashPassword } from '../../src/utils/password.js';
 import { signToken } from '../../src/utils/jwt.js';
@@ -133,5 +135,69 @@ describe('Auth API & RBAC (integration)', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     assert.equal(adminRes.status, 200);
     assert.deepEqual(adminRes.body, { ok: true, adminId: adminUser.id });
+  });
+
+  it('rejects an expired JWT with 401', async () => {
+    const expiredToken = jwt.sign(
+      { sub: 'some-user-id', role: 'FAN' },
+      env.jwtSecret,
+      { algorithm: 'HS256', expiresIn: -10 }
+    );
+
+    const res = await request(protectedTestApp)
+      .get('/protected/me')
+      .set('Authorization', `Bearer ${expiredToken}`);
+
+    assert.equal(res.status, 401);
+    assert.equal(res.body.error, 'Invalid or expired token');
+  });
+
+  it('rejects a valid JWT when the user has been deleted from the database', async () => {
+    const tempUser = await prisma.user.create({
+      data: {
+        name: 'Temp User',
+        email: `deleted${TEST_EMAIL_DOMAIN}`,
+        passwordHash: await hashPassword('TempPass2026!'),
+        role: 'FAN',
+      },
+    });
+    const token = signToken(tempUser);
+
+    await prisma.user.delete({ where: { id: tempUser.id } });
+
+    const res = await request(protectedTestApp)
+      .get('/protected/me')
+      .set('Authorization', `Bearer ${token}`);
+
+    assert.equal(res.status, 401);
+    assert.equal(res.body.error, 'Invalid or expired token');
+  });
+
+  it('denies ADMIN access when an ADMIN user is demoted to FAN in PostgreSQL', async () => {
+    const demotedUser = await prisma.user.create({
+      data: {
+        name: 'Demoted Admin',
+        email: `demoted${TEST_EMAIL_DOMAIN}`,
+        passwordHash: await hashPassword('AdminPass2026!'),
+        role: 'ADMIN',
+      },
+    });
+    const adminToken = signToken(demotedUser);
+
+    const beforeDemotion = await request(protectedTestApp)
+      .get('/protected/admin')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(beforeDemotion.status, 200);
+
+    await prisma.user.update({
+      where: { id: demotedUser.id },
+      data: { role: 'FAN' },
+    });
+
+    const afterDemotion = await request(protectedTestApp)
+      .get('/protected/admin')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(afterDemotion.status, 403);
+    assert.equal(afterDemotion.body.error, 'Forbidden: insufficient permissions');
   });
 });

@@ -46,6 +46,13 @@ describe('Auth utilities (unit)', () => {
     });
 
     assert.throws(() => validateSignupInput({ name: 'A', email: 'bad', password: '123' }));
+    assert.throws(() =>
+      validateSignupInput({ name: 'Valid Name', email: 'a@b.com', password: 'a'.repeat(73) })
+    );
+    // 25 3-byte UTF-8 characters = 75 bytes (> 72 bytes even though length is 25)
+    assert.throws(() =>
+      validateSignupInput({ name: 'Valid Name', email: 'a@b.com', password: '₹'.repeat(25) })
+    );
     assert.throws(() => validateLoginInput({ email: 'not-an-email', password: '' }));
   });
 

@@ -2,7 +2,7 @@ import { AppError } from './AppError.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
-const MAX_PASSWORD_LENGTH = 128;
+const MAX_PASSWORD_BYTES = 72;
 
 /**
  * Normalize an email address for consistent storage and lookup.
@@ -30,9 +30,16 @@ export function validateSignupInput(body = {}) {
     throw new AppError('Please provide a valid email address', 400);
   }
 
-  if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
     throw new AppError(
-      `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`,
+      `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`,
+      400
+    );
+  }
+
+  if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+    throw new AppError(
+      `Password must not exceed ${MAX_PASSWORD_BYTES} UTF-8 bytes`,
       400
     );
   }

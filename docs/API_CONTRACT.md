@@ -81,6 +81,165 @@ Authenticates an existing user with email and password.
   - `400 Bad Request` — Invalid input format
   - `401 Unauthorized` — `{ "error": "Invalid email or password" }`
 
+## Matches & Scoreboard
+
+### `GET /api/matches`
+
+Returns all matches with current scoreboard summaries.
+
+- **Authentication:** None
+- **Response `200 OK`:**
+  ```json
+  {
+    "matches": [
+      {
+        "id": "demo",
+        "name": "India XI vs Australia XI (Demo T20)",
+        "teamA": "India XI",
+        "teamB": "Australia XI",
+        "status": "LIVE",
+        "totalOvers": 20,
+        "scoreboard": {
+          "innings": 1,
+          "totalRuns": 42,
+          "wickets": 1,
+          "legalBalls": 31,
+          "overs": "5.1",
+          "extras": 3,
+          "runRate": 8.13,
+          "lastSequence": 33,
+          "striker": "R. Sharma",
+          "nonStriker": "V. Kohli",
+          "bowler": "M. Starc"
+        },
+        "createdAt": "...",
+        "updatedAt": "..."
+      }
+    ]
+  }
+  ```
+
+### `GET /api/matches/:id`
+
+Returns details and current scoreboard for a single match.
+
+- **Authentication:** None
+- **Response `200 OK`:** `{ "match": { ... } }`
+- **Errors:** `404 Not Found` if match does not exist.
+
+### `GET /api/matches/:id/balls?since=<seq>&limit=<n>`
+
+Returns committed deliveries with `sequenceNumber > since`, ordered ascending.
+
+- **Query Parameters:**
+  - `since` (optional, default `0`): non-negative integer
+  - `limit` (optional, default `100`, max `500`): positive integer
+- **Response `200 OK`:**
+  ```json
+  {
+    "matchId": "demo",
+    "since": 10,
+    "balls": [ ... ],
+    "hasMore": false,
+    "nextSince": 15
+  }
+  ```
+- **Errors:** `400 Bad Request` on invalid query parameters; `404 Not Found` if match does not exist.
+
+## WebSocket Contract
+
+### `WS /ws?matchId=<id>&since=<seq>`
+
+Streams all committed deliveries after `since` in ascending `sequenceNumber` order, then seamlessly transitions to live broadcasts without gaps or duplicates.
+
+- **Query Parameters:**
+  - `matchId` (required): existing match ID
+  - `since` (optional, default `0`): non-negative integer
+- **Event Format:**
+  ```json
+  {
+    "type": "ball",
+    "seq": 11,
+    "ball": { ... }
+  }
+  ```
+- **Close Codes:** `1008` on missing/invalid `matchId`, malformed `since`, or unknown match.
+- **Chat Event Format:**
+  ```json
+  {
+    "type": "chat",
+    "message": {
+      "id": "cl...",
+      "matchId": "demo",
+      "userId": "cl...",
+      "userName": "Rohit Fan",
+      "text": "What a fantastic six!",
+      "createdAt": "..."
+    }
+  }
+  ```
+
+## Over Predictions
+
+### `POST /api/matches/:id/predictions`
+
+Submits an over prediction before the target over begins.
+
+- **Authentication:** Required (`FAN` role only; `ADMIN` returns `403`)
+- **Request Body:** `{ "innings": 1, "over": 3, "bucket": "6-10" }` (`bucket` in `"0-5" | "6-10" | "11+"`)
+- **Response `201 Created`:** `{ "prediction": { ... } }`
+- **Errors:** `400` invalid input, `401` unauthenticated, `403` non-FAN, `404` unknown match, `409` duplicate prediction or over already started/completed.
+
+### `GET /api/matches/:id/predictions`
+
+Returns the authenticated user's predictions for the match.
+
+- **Authentication:** Required
+- **Response `200 OK`:** `{ "matchId": "demo", "predictions": [ ... ] }`
+
+## Leaderboard
+
+### `GET /api/leaderboard?limit=20&offset=0`
+
+Returns ranked users aggregated from `SCORED` predictions.
+
+- **Authentication:** None
+- **Tie-Breaking:** `totalPoints DESC`, `correctPredictions DESC`, `scoredPredictions ASC`, `userId ASC`.
+- **Response `200 OK`:**
+  ```json
+  {
+    "entries": [
+      {
+        "rank": 1,
+        "userId": "cl...",
+        "name": "Alpha Fan",
+        "totalPoints": 10,
+        "correctPredictions": 1,
+        "scoredPredictions": 1
+      }
+    ],
+    "pagination": { "limit": 20, "offset": 0, "total": 1, "hasMore": false }
+  }
+  ```
+
+## Fan Chat
+
+### `POST /api/matches/:id/chat`
+
+Moderates, persists, and broadcasts a fan chat message.
+
+- **Authentication:** Required
+- **Rate Limit:** 5 messages per 10 seconds per user per match (`429` with `Retry-After`)
+- **Moderation:** Gemini AI (with local fallback); blocked content returns `422` and is neither persisted nor broadcast.
+- **Response `201 Created`:** `{ "message": { "id": "...", "matchId": "...", "userId": "...", "userName": "...", "text": "...", "createdAt": "..." } }`
+
+### `GET /api/matches/:id/chat?limit=50&before=<iso>`
+
+Returns recent chat messages in chronological order.
+
+- **Authentication:** Required
+- **Response `200 OK`:** `{ "matchId": "demo", "messages": [ ... ], "hasMore": false }`
+
 ## Error Format
 
 Unmatched routes and handled/unhandled errors return JSON:

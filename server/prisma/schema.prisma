@@ -26,6 +26,11 @@ enum ExtraType {
   LEG_BYE
 }
 
+enum PredictionStatus {
+  PENDING
+  SCORED
+}
+
 model User {
   id           String        @id @default(cuid())
   name         String
@@ -39,14 +44,26 @@ model User {
 }
 
 model Match {
-  id           String        @id @default(cuid())
-  name         String
-  status       MatchStatus   @default(UPCOMING)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  balls        Ball[]
-  predictions  Prediction[]
-  chatMessages ChatMessage[]
+  id             String        @id @default(cuid())
+  name           String
+  teamA          String        @default("India XI")
+  teamB          String        @default("Australia XI")
+  status         MatchStatus   @default(UPCOMING)
+  totalOvers     Int           @default(20)
+  currentInnings Int           @default(1)
+  totalRuns      Int           @default(0)
+  wickets        Int           @default(0)
+  legalBalls     Int           @default(0)
+  extras         Int           @default(0)
+  lastSequence   Int           @default(0)
+  striker        String?
+  nonStriker     String?
+  bowler         String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  balls          Ball[]
+  predictions    Prediction[]
+  chatMessages   ChatMessage[]
 
   @@index([status])
 }
@@ -76,20 +93,26 @@ model Ball {
 }
 
 model Prediction {
-  id        String   @id @default(cuid())
-  matchId   String
-  userId    String
-  innings   Int
-  over      Int
-  bucket    String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            String           @id @default(cuid())
+  matchId       String
+  userId        String
+  innings       Int
+  over          Int
+  bucket        String
+  status        PredictionStatus @default(PENDING)
+  actualRuns    Int?
+  actualBucket  String?
+  pointsAwarded Int              @default(0)
+  scoredAt      DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([matchId, userId, innings, over])
   @@index([matchId, innings, over])
+  @@index([userId, status])
 }
 
 model ChatMessage {

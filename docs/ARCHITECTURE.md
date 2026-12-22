@@ -61,8 +61,31 @@ krikbuzz-live/
   - `authorize(...roles)` (`src/middleware/authorize.js`) enforces server-side role checks (e.g., `ADMIN`-only routes).
   - Public signup (`POST /api/auth/signup`) always forces `role: "FAN"`.
 
-## 5. Planned Realtime & AI Components (Future Milestones)
+## 5. Cricket Simulator, Scoring & WebSockets (Milestone 3)
 
-- **Cricket Simulator:** Deterministic/configurable ball-by-ball match simulation engine that persists deliveries and emits state transitions.
-- **WebSockets:** Real-time bi-directional event streaming (score updates, ball events, live prediction odds, and commentary) layered onto the HTTP server.
+- **Demo Match & Simulator (`server/src/services/simulatorService.js`):**
+  - On startup, `ensureDemoMatch()` idempotently upserts `id: "demo"` (`LIVE`) without resetting existing progress.
+  - `startSimulator()` runs a single guarded `setInterval` (every 3 seconds) per match ID, generating deterministic T20 deliveries (runs, boundaries, wides, no-balls, byes, leg-byes, wickets, strike rotation, and over/innings rollover).
+- **Scoring & Persistence (`scoringService.js`, `matchService.js`):**
+  - `applyDeliveryToScore` enforces standard cricket rules (6 legal balls per over; wides/no-balls add extras without incrementing `legalBalls`; run rate = `totalRuns / (legalBalls / 6)`).
+  - `recordDelivery` inserts `Ball` (with `@@unique([matchId, sequenceNumber])`) and updates `Match` scoreboard fields inside a single `prisma.$transaction`. Broadcasts occur **only after** the transaction commits.
+- **WebSocket Replay-to-Live Handoff (`server/src/ws/wsServer.js`):**
+  - On `/ws?matchId=<id>&since=<seq>`, the client is registered in `REPLAYING` state **before** querying PostgreSQL, so any live commits during replay are captured in `liveBuffer`.
+  - After paginated DB replay completes, `liveBuffer` is drained synchronously (deduplicated via `lastSentSeq`) before switching the client to `LIVE` state, guaranteeing zero missed balls, zero duplicates, and strict ascending order.
+
+## 6. Over Predictions, Leaderboard & Fan Chat (Milestone 4)
+
+- **Over Predictions (`predictionService.js`):**
+  - `FAN`-only `POST /api/matches/:id/predictions` checks that the target over has not started (including illegal deliveries like wides/no-balls) and relies on `@@unique([matchId, userId, innings, over])` for concurrency safety.
+  - `recordDelivery` atomically scores `PENDING` predictions inside the same `prisma.$transaction` when 6 legal deliveries complete or the innings ends (`10` exact, `3` adjacent, `0` non-adjacent).
+- **Leaderboard (`leaderboardService.js`):**
+  - Single SQL aggregation query over `Prediction` (`status = 'SCORED'`) joined with `User`, avoiding N+1 queries and excluding private fields (`email`, `passwordHash`).
+- **Fan Chat, Rate Limiting & AI Moderation (`chatService.js`, `moderationService.js`, `rateLimiter.js`):**
+  - Sliding-window in-memory rate limiter enforces 5 messages / 10s per `(userId, matchId)` (single-instance; multi-instance requires Redis).
+  - `moderationService.js` calls Gemini with a configurable timeout (`GEMINI_TIMEOUT_MS`) and falls back safely to `localFallbackModeration` when unconfigured or unavailable, without blocking the cricket simulator.
+  - `wsServer.broadcastChat` emits `{ type: "chat", message }` only after DB persistence without altering ball sequence numbers.
+
+## 7. Planned Realtime & AI Components (Future Milestones)
+
+- **Frontend Match Centre:** Live scoreboard UI, WebSocket client hook with automatic reconnect (`since`), and fan prediction/chat views.
 - **AI Commentary & Match Intelligence:** LLM-powered ball-by-ball commentary generation, momentum/win-probability insights, and natural-language match summaries.

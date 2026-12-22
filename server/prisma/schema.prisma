@@ -1,0 +1,12 @@
+// Prisma schema for Krikbuzz Live
+// Database models (users, matches, deliveries, predictions, etc.)
+// will be added in upcoming phases.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

@@ -1,0 +1,25 @@
+{
+  "name": "krikbuzz-live-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend API server for Krikbuzz Live",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test tests/**/*.test.js",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.6.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "prisma": "^6.6.0",
+    "supertest": "^7.1.0"
+  }
+}

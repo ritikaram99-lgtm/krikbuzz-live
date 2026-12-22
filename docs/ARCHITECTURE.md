@@ -44,13 +44,25 @@ krikbuzz-live/
 
 ## 3. Database (`server/prisma/`)
 
-- **Stack:** PostgreSQL + Prisma ORM.
-- **Current State:** `prisma/schema.prisma` is configured with the `postgresql` datasource provider reading `DATABASE_URL` from the environment. No database connection is required during initial startup or for the `/api/health` endpoint.
-- **Planned Models:** Users, Matches, Teams/Players, Innings, Ball-by-Ball Deliveries, Fan Predictions, and AI Commentary/Insights.
+- **Stack:** PostgreSQL 16 + Prisma ORM (`server/prisma/schema.prisma`, `server/src/config/prisma.js`).
+- **Models Implemented (Milestone 2):**
+  - `User` — Accounts with `Role` (`FAN`, `ADMIN`), normalized unique `email`, and bcrypt `passwordHash`.
+  - `Match` — Cricket match record with `MatchStatus` (`UPCOMING`, `LIVE`, `COMPLETED`).
+  - `Ball` — Ball-by-ball delivery linked to `Match`, with `@@unique([matchId, sequenceNumber])` and `ExtraType` (`NONE`, `WIDE`, `NO_BALL`, `BYE`, `LEG_BYE`).
+  - `Prediction` — Per-over user prediction linked to `Match` and `User`, with `@@unique([matchId, userId, innings, over])` enforcing one prediction per user per over.
+  - `ChatMessage` — Persistent match chat messages linked to `Match` and `User`, indexed by `(matchId, createdAt)`.
 
-## 4. Planned Realtime & AI Components (Future Milestones)
+## 4. Authentication & Authorization (`server/src/`)
 
-- **Authentication:** JWT-based user authentication and role-based access control for fans and match operators.
+- **Password Security:** `bcrypt` hashing (cost factor 10) in `src/utils/password.js`. Plaintext passwords are never stored, and `passwordHash` is never selected in public responses.
+- **JWTs:** Signed with `JWT_SECRET` (no hardcoded fallback) and configurable `JWT_EXPIRES_IN` in `src/utils/jwt.js`.
+- **Middleware:**
+  - `authenticate` (`src/middleware/auth.js`) verifies `Authorization: Bearer <token>`, loads the user from PostgreSQL without `passwordHash`, and attaches `req.user`.
+  - `authorize(...roles)` (`src/middleware/authorize.js`) enforces server-side role checks (e.g., `ADMIN`-only routes).
+  - Public signup (`POST /api/auth/signup`) always forces `role: "FAN"`.
+
+## 5. Planned Realtime & AI Components (Future Milestones)
+
 - **Cricket Simulator:** Deterministic/configurable ball-by-ball match simulation engine that persists deliveries and emits state transitions.
 - **WebSockets:** Real-time bi-directional event streaming (score updates, ball events, live prediction odds, and commentary) layered onto the HTTP server.
 - **AI Commentary & Match Intelligence:** LLM-powered ball-by-ball commentary generation, momentum/win-probability insights, and natural-language match summaries.

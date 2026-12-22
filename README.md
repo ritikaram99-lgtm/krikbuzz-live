@@ -27,7 +27,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/API_CONTRACT.md](docs
 
 - Node.js 20+ (tested on Node.js v24)
 - npm 10+
-- PostgreSQL (required in later phases; not required for the initial health check)
+- Docker Desktop / Docker Engine (for local PostgreSQL via `docker-compose.yml`), or a local PostgreSQL 16+ instance
 
 ## Installation
 
@@ -43,11 +43,18 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/API_CONTRACT.md](docs
    cp .env.example .env
    ```
 
-   Update `DATABASE_URL` and other values in `.env` as needed.
+   Update `DATABASE_URL` and set a strong random `JWT_SECRET` in `.env` (for example: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
 
-3. (Optional, when PostgreSQL is configured) Generate the Prisma client:
+3. Start PostgreSQL with Docker Compose:
 
    ```bash
+   docker compose up -d --wait
+   ```
+
+4. Run Prisma migrations and generate the Prisma Client:
+
+   ```bash
+   DATABASE_URL="postgresql://postgres:postgres@localhost:5432/krikbuzz_live?schema=public" npm run prisma:migrate --workspace=server
    npm run prisma:generate --workspace=server
    ```
 

@@ -84,9 +84,11 @@ model Ball {
   extraType       ExtraType @default(NONE)
   isWicket        Boolean   @default(false)
   wicketType      String?
-  dismissedPlayer String?
-  isLegal         Boolean   @default(true)
-  createdAt       DateTime  @default(now())
+  dismissedPlayer  String?
+  isLegal          Boolean   @default(true)
+  commentary       String?
+  commentarySource String?
+  createdAt        DateTime  @default(now())
 
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
 

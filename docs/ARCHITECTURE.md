@@ -1,91 +1,55 @@
 # Krikbuzz Live — Architecture
 
-## Overview
+## System Overview
 
-**Krikbuzz Live** is a real-time cricket match centre built for the **India AI Open 2026 (Full Stack Developer track)**. The repository is organized as a JavaScript monorepo using npm workspaces with a clear separation between the frontend client, backend API server, and documentation.
+**Krikbuzz Live** is a real-time cricket match centre built for the **India AI Open 2026 (Full Stack Developer Track)**. PostgreSQL is the single source of truth; every delivery, prediction, and chat message is persisted before any live WebSocket broadcast occurs.
 
+```mermaid
+flowchart LR
+  Client["React + Vite Client<br/>(Match Centre, Predictions, Leaderboard, Fan Arena)"]
+  API["Express REST API<br/>(/api/auth, /api/matches, /api/leaderboard)"]
+  WS["Raw WebSocket Server<br/>(/ws?matchId=...&since=...)"]
+  Sim["Deterministic T20 Simulator<br/>(3s tick, single-instance)"]
+  DB[("PostgreSQL 16 + Prisma ORM<br/>User, Match, Ball, Prediction, ChatMessage")]
+  AI["Gemini AI Service<br/>(Commentary, Moderation, Ask Match, Summary)"]
+
+  Client -- "REST + JWT" --> API
+  Client <-- "WS Ball / Chat / Commentary / Summary" --> WS
+  API --> DB
+  Sim -- "ACID Tx (Ball + Match + Score Predictions)" --> DB
+  Sim -- "Post-commit broadcast" --> WS
+  Sim -. "Async best-effort" .-> AI
+  API -- "Chat moderation / Ask Match" --> AI
+  AI -. "Timeout / error fallback" .-> API
 ```
-krikbuzz-live/
-  client/     # React + Vite + Tailwind CSS SPA
-  server/     # Node.js + Express + Prisma ORM API
-  docs/       # Architecture and API contract documentation
-```
 
-## 1. Frontend (`client/`)
+## 1. Data Model (`server/prisma/schema.prisma`)
 
-- **Stack:** React 19, Vite, JavaScript (no TypeScript), Tailwind CSS v4.
-- **Responsibilities:**
-  - Render the user interface, match centre views, and interactive fan features.
-  - Communicate with the backend REST API (proxied via `/api` in Vite during development) and, in later phases, subscribe to live WebSocket channels.
-- **Directory Layout:**
-  - `src/pages/` — Route-level page components (currently `HomePage.jsx`).
-  - `src/components/` — Reusable UI components.
-  - `src/hooks/` — Custom React hooks (e.g., data fetching, WebSocket subscriptions).
-  - `src/services/` — HTTP and WebSocket client wrappers.
-  - `src/context/` — React context providers (auth, live match state).
-  - `src/utils/` — Pure formatting and helper functions.
+- **`User`:** `id`, `name`, `email` (unique, normalized lowercase), `passwordHash` (bcrypt), `role` (`FAN` | `ADMIN`).
+- **`Match`:** `id` (`"demo"` for continuous match), `name`, `teamA`, `teamB`, `status` (`UPCOMING` | `LIVE` | `COMPLETED`), `totalOvers`, `cycle`, `currentInnings`, `totalRuns`, `wickets`, `legalBalls`, `extras`, `lastSequence`, `striker`, `nonStriker`, `bowler`.
+- **`Ball`:** Linked to `Match` (`onDelete: Cascade`), `cycle`, `innings`, `sequenceNumber` (`@@unique([matchId, sequenceNumber])`), `over`, `ballInOver`, `batter`, `bowler`, `runs`, `extras`, `extraType` (`NONE` | `WIDE` | `NO_BALL` | `BYE` | `LEG_BYE`), `isWicket`, `isLegal`, `commentary`, `commentarySource`.
+- **`Prediction`:** Linked to `Match` and `User`, `cycle`, `innings`, `over`, `bucket` (`0-5` | `6-10` | `11+`), `status` (`PENDING` | `SCORED`), `actualRuns`, `actualBucket`, `pointsAwarded`, `scoredAt`. Enforces `@@unique([matchId, cycle, userId, innings, over])`.
+- **`ChatMessage`:** Linked to `Match` and `User`, `text`, `createdAt`, indexed by `(matchId, createdAt)`.
 
-## 2. Backend (`server/`)
+## 2. Reconnect & Replay Synchronization (`wsServer.js`)
 
-- **Stack:** Node.js (ESM), Express, JavaScript, Prisma ORM.
-- **Responsibilities:**
-  - Expose RESTful endpoints under `/api/*`.
-  - Enforce validation, error handling, and business logic cleanly separated into routes, controllers, and services.
-- **Directory Layout:**
-  - `src/app.js` — Configures the Express application (CORS, JSON parsing, API routes, 404 and error middleware) without binding a port, making it directly importable for automated tests.
-  - `src/server.js` — Entry point that loads configuration and starts the HTTP server with graceful shutdown handling.
-  - `src/config/` — Environment variable loading and shared configuration (`env.js`).
-  - `src/routes/` — Express routers mapping paths to controllers.
-  - `src/controllers/` — Request/response handlers.
-  - `src/services/` — Domain logic and database/external service orchestration.
-  - `src/middleware/` — Cross-cutting middleware (`notFound.js`, `errorHandler.js`).
-  - `src/utils/` — Shared backend utilities.
-  - `tests/` — Automated API tests using Node's built-in test runner (`node --test`) and `supertest`.
+1. Client connects to `/ws?matchId=<id>&since=<seq>`.
+2. Server validates `matchId` and `since`, checks match existence in PostgreSQL, and registers the client in `subscribersByMatch` in `REPLAYING` state **before** querying `Ball` rows.
+3. Any live delivery committed while the DB query runs is appended to `client.liveBuffer` (capped at `MAX_LIVE_BUFFER = 1000`).
+4. Server replays committed balls (`sequenceNumber > since`) in ascending batches of 200, updating `client.lastSentSeq`.
+5. Server synchronously drains `client.liveBuffer` (deduplicating via `ball.sequenceNumber <= client.lastSentSeq`) and sets `client.state = 'LIVE'` without yielding the event loop—preventing gaps, duplicates, and out-of-order frames.
 
-## 3. Database (`server/prisma/`)
+## 3. Prediction Locking & Scoring (`predictionService.js`, `matchService.js`)
 
-- **Stack:** PostgreSQL 16 + Prisma ORM (`server/prisma/schema.prisma`, `server/src/config/prisma.js`).
-- **Models Implemented (Milestone 2):**
-  - `User` — Accounts with `Role` (`FAN`, `ADMIN`), normalized unique `email`, and bcrypt `passwordHash`.
-  - `Match` — Cricket match record with `MatchStatus` (`UPCOMING`, `LIVE`, `COMPLETED`).
-  - `Ball` — Ball-by-ball delivery linked to `Match`, with `@@unique([matchId, sequenceNumber])` and `ExtraType` (`NONE`, `WIDE`, `NO_BALL`, `BYE`, `LEG_BYE`).
-  - `Prediction` — Per-over user prediction linked to `Match` and `User`, with `@@unique([matchId, userId, innings, over])` enforcing one prediction per user per over.
-  - `ChatMessage` — Persistent match chat messages linked to `Match` and `User`, indexed by `(matchId, createdAt)`.
+- **Locking:** `submitPrediction` runs in `prisma.$transaction` (restricted to `FAN` role via `authorize('FAN')`), checking match/innings/over state and `tx.ball.findFirst({ where: { matchId, cycle: match.cycle, innings, over } })` so even an illegal 1st delivery (`WIDE` / `NO_BALL`) locks the over.
+- **Scoring:** Inside `recordDelivery`'s transaction, when 6 legal balls complete or the innings ends, `scoreOverPredictions` awards `10` (exact), `3` (adjacent), or `0` (non-adjacent) points using an idempotent `where: { id, status: 'PENDING' }` update.
 
-## 4. Authentication & Authorization (`server/src/`)
+## 4. AI Grounding & Non-Blocking Design
 
-- **Password Security:** `bcrypt` hashing (cost factor 10) in `src/utils/password.js`. Plaintext passwords are never stored, and `passwordHash` is never selected in public responses.
-- **JWTs:** Signed with `JWT_SECRET` (no hardcoded fallback) and configurable `JWT_EXPIRES_IN` in `src/utils/jwt.js`.
-- **Middleware:**
-  - `authenticate` (`src/middleware/auth.js`) verifies `Authorization: Bearer <token>`, loads the user from PostgreSQL without `passwordHash`, and attaches `req.user`.
-  - `authorize(...roles)` (`src/middleware/authorize.js`) enforces server-side role checks (e.g., `ADMIN`-only routes).
-  - Public signup (`POST /api/auth/signup`) always forces `role: "FAN"`.
+- **Shared Client (`geminiClient.js`):** Uses `AbortController` (`GEMINI_TIMEOUT_MS = 3000ms`), never logs `GEMINI_API_KEY`, and returns `null` on error/timeout.
+- **Non-Blocking Commentary & Innings Summary:** `generateAndPersistCommentary` and `generateInningsSummary` run asynchronously after `wsServer.broadcastBall` so AI latency or outages never delay or roll back live scoring.
+- **Grounded Q&A (`askMatchService.js`):** Aggregates real `Match` and `Ball` rows into structured JSON before calling Gemini, with a deterministic stats fallback and explicit refusal for out-of-scope questions.
 
-## 5. Cricket Simulator, Scoring & WebSockets (Milestone 3)
+## 5. Key Trade-Offs & Scaling Limitations
 
-- **Demo Match & Simulator (`server/src/services/simulatorService.js`):**
-  - On startup, `ensureDemoMatch()` idempotently upserts `id: "demo"` (`LIVE`) without resetting existing progress.
-  - `startSimulator()` runs a single guarded `setInterval` (every 3 seconds) per match ID, generating deterministic T20 deliveries (runs, boundaries, wides, no-balls, byes, leg-byes, wickets, strike rotation, and over/innings rollover).
-- **Scoring & Persistence (`scoringService.js`, `matchService.js`):**
-  - `applyDeliveryToScore` enforces standard cricket rules (6 legal balls per over; wides/no-balls add extras without incrementing `legalBalls`; run rate = `totalRuns / (legalBalls / 6)`).
-  - `recordDelivery` inserts `Ball` (with `@@unique([matchId, sequenceNumber])`) and updates `Match` scoreboard fields inside a single `prisma.$transaction`. Broadcasts occur **only after** the transaction commits.
-- **WebSocket Replay-to-Live Handoff (`server/src/ws/wsServer.js`):**
-  - On `/ws?matchId=<id>&since=<seq>`, the client is registered in `REPLAYING` state **before** querying PostgreSQL, so any live commits during replay are captured in `liveBuffer`.
-  - After paginated DB replay completes, `liveBuffer` is drained synchronously (deduplicated via `lastSentSeq`) before switching the client to `LIVE` state, guaranteeing zero missed balls, zero duplicates, and strict ascending order.
-
-## 6. Over Predictions, Leaderboard & Fan Chat (Milestone 4)
-
-- **Over Predictions (`predictionService.js`):**
-  - `FAN`-only `POST /api/matches/:id/predictions` checks that the target over has not started (including illegal deliveries like wides/no-balls) and relies on `@@unique([matchId, userId, innings, over])` for concurrency safety.
-  - `recordDelivery` atomically scores `PENDING` predictions inside the same `prisma.$transaction` when 6 legal deliveries complete or the innings ends (`10` exact, `3` adjacent, `0` non-adjacent).
-- **Leaderboard (`leaderboardService.js`):**
-  - Single SQL aggregation query over `Prediction` (`status = 'SCORED'`) joined with `User`, avoiding N+1 queries and excluding private fields (`email`, `passwordHash`).
-- **Fan Chat, Rate Limiting & AI Moderation (`chatService.js`, `moderationService.js`, `rateLimiter.js`):**
-  - Sliding-window in-memory rate limiter enforces 5 messages / 10s per `(userId, matchId)` (single-instance; multi-instance requires Redis).
-  - `moderationService.js` calls Gemini with a configurable timeout (`GEMINI_TIMEOUT_MS`) and falls back safely to `localFallbackModeration` when unconfigured or unavailable, without blocking the cricket simulator.
-  - `wsServer.broadcastChat` emits `{ type: "chat", message }` only after DB persistence without altering ball sequence numbers.
-
-## 7. Planned Realtime & AI Components (Future Milestones)
-
-- **Frontend Match Centre:** Live scoreboard UI, WebSocket client hook with automatic reconnect (`since`), and fan prediction/chat views.
-- **AI Commentary & Match Intelligence:** LLM-powered ball-by-ball commentary generation, momentum/win-probability insights, and natural-language match summaries.
+- **Single-Instance In-Memory State:** `activeSimulators`, `subscribersByMatch`, `summaryCache`, and `rateLimiter` (`chatWindows`, `askWindows`) live in Node.js memory. Horizontal scaling across multiple instances would require Redis pub/sub + rate-limit store and `SELECT ... FOR UPDATE` row locking in `recordDelivery`.

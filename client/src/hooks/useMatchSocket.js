@@ -15,7 +15,16 @@ function buildWsUrl(matchId, since) {
 /**
  * Subscribe to /ws?matchId=<id>&since=<seq> with automatic sequence-preserving reconnect.
  */
-export function useMatchSocket({ matchId, enabled, lastSeqRef, onBall, onChat, onReconnected }) {
+export function useMatchSocket({
+  matchId,
+  enabled,
+  lastSeqRef,
+  onBall,
+  onChat,
+  onCommentary,
+  onInningsSummary,
+  onReconnected,
+}) {
   const [connectionState, setConnectionState] = useState('disconnected');
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
 
@@ -24,10 +33,14 @@ export function useMatchSocket({ matchId, enabled, lastSeqRef, onBall, onChat, o
   const hasConnectedOnceRef = useRef(false);
   const onBallRef = useRef(onBall);
   const onChatRef = useRef(onChat);
+  const onCommentaryRef = useRef(onCommentary);
+  const onInningsSummaryRef = useRef(onInningsSummary);
   const onReconnectedRef = useRef(onReconnected);
 
   onBallRef.current = onBall;
   onChatRef.current = onChat;
+  onCommentaryRef.current = onCommentary;
+  onInningsSummaryRef.current = onInningsSummary;
   onReconnectedRef.current = onReconnected;
 
   const cleanup = useCallback(() => {
@@ -81,6 +94,14 @@ export function useMatchSocket({ matchId, enabled, lastSeqRef, onBall, onChat, o
         } else if (payload?.type === 'chat' && payload.message) {
           if (typeof onChatRef.current === 'function') {
             onChatRef.current(payload.message);
+          }
+        } else if (payload?.type === 'commentary' && payload.commentary) {
+          if (typeof onCommentaryRef.current === 'function') {
+            onCommentaryRef.current(payload.commentary);
+          }
+        } else if (payload?.type === 'innings_summary' && payload.summary) {
+          if (typeof onInningsSummaryRef.current === 'function') {
+            onInningsSummaryRef.current(payload.summary);
           }
         }
       } catch {

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AuthPanel from '../components/AuthPanel.jsx';
 import ConnectionStatus from '../components/ConnectionStatus.jsx';
+import {
+  BroadcastCard,
+  EmptyState,
+  ErrorBanner,
+  SkeletonBlock,
+  StatusBadge,
+} from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useMatchSocket } from '../hooks/useMatchSocket.js';
 import { fetchBallsSince, fetchMatchById, fetchMatches } from '../services/matchApi.js';
@@ -8,9 +15,9 @@ import { fetchMatchPredictions, submitPrediction } from '../services/predictionA
 import { formatOvers } from '../utils/cricketFormatters.js';
 
 const BUCKETS = [
-  { value: '0-5', label: '0–5 Runs', hint: 'Tight / wicket over' },
-  { value: '6-10', label: '6–10 Runs', hint: 'Steady scoring' },
-  { value: '11+', label: '11+ Runs', hint: 'Big boundary over' },
+  { value: '0-5', label: '0–5 Runs', hint: 'Tight / wicket over', icon: '🛡️' },
+  { value: '6-10', label: '6–10 Runs', hint: 'Steady scoring', icon: '⚡' },
+  { value: '11+', label: '11+ Runs', hint: 'Big boundary over', icon: '🔥' },
 ];
 
 function overKey(cycle, innings, over) {
@@ -57,27 +64,30 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
   const lastSeqRef = useRef(0);
   const seenSeqsRef = useRef(new Set());
 
-  const loadPredictions = useCallback(async (matchIdToLoad) => {
-    const targetId = matchIdToLoad || selectedMatchId;
-    if (!isAuthenticated || !token || !targetId) {
-      setPredictions([]);
-      return;
-    }
-
-    setPredsLoading(true);
-    setPredsError('');
-
-    try {
-      const data = await fetchMatchPredictions(targetId, token);
-      setPredictions(data.predictions || []);
-    } catch (err) {
-      if (!handleAuthError(err)) {
-        setPredsError(err?.message || 'Failed to load your predictions');
+  const loadPredictions = useCallback(
+    async (matchIdToLoad) => {
+      const targetId = matchIdToLoad || selectedMatchId;
+      if (!isAuthenticated || !token || !targetId) {
+        setPredictions([]);
+        return;
       }
-    } finally {
-      setPredsLoading(false);
-    }
-  }, [handleAuthError, isAuthenticated, selectedMatchId, token]);
+
+      setPredsLoading(true);
+      setPredsError('');
+
+      try {
+        const data = await fetchMatchPredictions(targetId, token);
+        setPredictions(data.predictions || []);
+      } catch (err) {
+        if (!handleAuthError(err)) {
+          setPredsError(err?.message || 'Failed to load your predictions');
+        }
+      } finally {
+        setPredsLoading(false);
+      }
+    },
+    [handleAuthError, isAuthenticated, selectedMatchId, token]
+  );
 
   const loadMatchContext = useCallback(
     async (requestedId = null) => {
@@ -107,7 +117,6 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
         const lastSeq = board?.lastSequence || 0;
         lastSeqRef.current = lastSeq;
 
-        // Inspect recent deliveries so an over whose 1st ball was a WIDE is marked started
         const recentSince = Math.max(0, lastSeq - 20);
         const recentRes = await fetchBallsSince(target.id, recentSince, 25);
         const started = new Set();
@@ -193,7 +202,6 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
           setInnings(ball.innings);
         }
 
-        // Refresh predictions when an over completes or innings changes so scores appear live
         if ((ball.isLegal && nextLegal % 6 === 0) || inningsOrCycleChanged) {
           loadPredictions(ball.matchId);
         }
@@ -233,7 +241,6 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
     onReconnected: handleReconnected,
   });
 
-  // Automatically advance selected over if the current selection becomes locked by a live ball
   useEffect(() => {
     if (!match?.scoreboard) return;
     const board = match.scoreboard;
@@ -286,7 +293,7 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
         token
       );
       setSubmitSuccess(
-        `Prediction locked for Innings ${res.prediction.innings}, Over ${res.prediction.over + 1} (${res.prediction.bucket}).`
+        `Prediction locked for Innings ${res.prediction.innings}, Over ${res.prediction.over + 1} (${res.prediction.bucket})!`
       );
       await loadPredictions(selectedMatchId);
     } catch (err) {
@@ -303,41 +310,35 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
 
   if (matchLoading) {
     return (
-      <div className="space-y-6" aria-busy="true" aria-label="Loading predictions">
-        <div className="h-28 rounded-2xl border border-slate-800 bg-slate-900/60 animate-pulse" />
-        <div className="h-72 rounded-2xl border border-slate-800 bg-slate-900/60 animate-pulse" />
+      <div className="space-y-5" aria-busy="true" aria-label="Loading predictions">
+        <SkeletonBlock className="h-28" />
+        <SkeletonBlock className="h-72" />
       </div>
     );
   }
 
   if (matchError) {
     return (
-      <div
-        role="alert"
-        className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center"
-      >
-        <p className="text-sm font-medium text-rose-200">{matchError}</p>
-        <button
-          type="button"
-          onClick={() => loadMatchContext(selectedMatchId)}
-          className="mt-4 rounded-lg border border-rose-400/40 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
-        >
-          Retry
-        </button>
-      </div>
+      <ErrorBanner
+        title="Unable to load match context"
+        message={matchError}
+        onRetry={() => loadMatchContext(selectedMatchId)}
+      />
     );
   }
 
   if (!match) {
     return (
-      <div className="rounded-2xl border border-slate-800 bg-[#0D1424] p-10 text-center">
-        <h1 className="text-lg font-semibold text-white">No matches available</h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Predictions require an active or upcoming match.
-        </p>
-      </div>
+      <EmptyState
+        title="No matches available"
+        description="Predictions require an active or upcoming match."
+      />
     );
   }
+
+  const scoredPreds = predictions.filter((p) => p.status === 'SCORED');
+  const myTotalPoints = scoredPreds.reduce((sum, p) => sum + (p.pointsAwarded || 0), 0);
+  const myExactHits = scoredPreds.filter((p) => p.pointsAwarded === 10).length;
 
   const board = match.scoreboard;
   const activeCycle = board?.cycle ?? 1;
@@ -353,48 +354,46 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
   });
 
   return (
-    <div className="space-y-6">
-      {/* Match Context Banner */}
+    <div className="space-y-5 sm:space-y-6">
+      {/* Vibrant Gradient Header Banner */}
       <section
         aria-label="Prediction match context"
-        className="rounded-2xl border border-slate-800/90 bg-[#0D1424] p-5 sm:p-6 shadow-lg flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        className="rounded-3xl bg-gradient-to-r from-[#5B3DF5] to-violet-600 p-5 sm:p-6 text-white shadow-[0_12px_30px_-8px_rgba(91,61,245,0.35)] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
       >
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-            Over Predictions &middot; {match.status}
-          </p>
-          <h1 className="mt-1 text-xl sm:text-2xl font-bold text-white">
+          <span className="px-2.5 py-0.5 rounded-full bg-[#B8F135] text-slate-900 text-[11px] font-extrabold uppercase tracking-wider">
+            Over Predictions · {match.status}
+          </span>
+          <h1 className="font-display font-bold text-2xl sm:text-3xl mt-1.5">
             {match.teamA} vs {match.teamB}
           </h1>
-          <p className="mt-1 text-sm text-slate-300 tabular-nums">
+          <p className="text-xs sm:text-sm text-indigo-100 mt-1 tabular-nums">
             Innings {board?.innings ?? 1}:{' '}
-            <span className="font-bold text-white">
+            <strong className="text-white">
               {board?.totalRuns ?? 0}/{board?.wickets ?? 0}
-            </span>{' '}
-            ({board?.overs ?? '0.0'} / {totalOvers} ov)
+            </strong>{' '}
+            ({board?.overs ?? '0.0'} / {totalOvers} ov) · Exact ={' '}
+            <strong className="text-[#B8F135]">+10 pts</strong>, Adjacent ={' '}
+            <strong className="text-amber-300">+3 pts</strong>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {matches.length > 1 && (
-            <select
-              aria-label="Select match for predictions"
-              value={selectedMatchId || ''}
-              onChange={(e) => loadMatchContext(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 focus-visible:outline-2 focus-visible:outline-emerald-400"
-            >
-              {matches.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          )}
           <ConnectionStatus
             connectionState={connectionState}
             reconnectAttempt={reconnectAttempt}
             onReconnect={reconnectNow}
           />
+          {isAuthenticated && (
+            <div className="bg-white/15 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/20 text-right">
+              <div className="text-[10px] font-extrabold uppercase text-indigo-200">
+                Your Score
+              </div>
+              <div className="font-display font-bold text-xl sm:text-2xl text-[#B8F135] tabular-nums">
+                {myTotalPoints} PTS
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -404,34 +403,38 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
           subtitle="Exact bucket: 10 pts · Adjacent bucket: 3 pts"
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
           {/* Prediction Form */}
-          <section
-            aria-label="Submit over prediction"
-            className="lg:col-span-5 rounded-2xl border border-slate-800/90 bg-[#0D1424] p-5 sm:p-6 shadow-lg"
-          >
-            <h2 className="text-base font-bold text-white">Predict Next Over</h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Submit before the first delivery of the target over. Exact = 10 pts, Adjacent = 3 pts.
-            </p>
+          <BroadcastCard aria-label="Submit over prediction" className="lg:col-span-6 p-5 sm:p-6 space-y-5">
+            <div>
+              <h2 className="font-display font-bold text-xl text-slate-900">
+                🎯 Predict Next Over
+              </h2>
+              <p className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
+                Locks automatically when the first delivery of the target over is bowled.
+              </p>
+            </div>
 
             {user?.role !== 'FAN' ? (
-              <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold text-amber-800">
                 Signed in as <strong>{user?.role}</strong>. Only <strong>FAN</strong> accounts can
                 submit over predictions.
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-                <div className="grid grid-cols-2 gap-3">
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="pred-innings" className="block text-xs font-medium text-slate-300">
+                    <label
+                      htmlFor="pred-innings"
+                      className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5"
+                    >
                       Innings
                     </label>
                     <select
                       id="pred-innings"
                       value={innings}
                       onChange={(e) => setInnings(Number(e.target.value))}
-                      className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white focus:border-emerald-400 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 font-bold text-sm text-slate-800 focus:border-[#5B3DF5] focus:outline-none"
                     >
                       <option value={1} disabled={(board?.innings ?? 1) > 1}>
                         Innings 1 {(board?.innings ?? 1) > 1 ? '(Done)' : ''}
@@ -441,14 +444,17 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
                   </div>
 
                   <div>
-                    <label htmlFor="pred-over" className="block text-xs font-medium text-slate-300">
+                    <label
+                      htmlFor="pred-over"
+                      className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1.5"
+                    >
                       Target Over
                     </label>
                     <select
                       id="pred-over"
                       value={over}
                       onChange={(e) => setOver(Number(e.target.value))}
-                      className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white focus:border-emerald-400 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 font-bold text-sm text-slate-800 focus:border-[#5B3DF5] focus:outline-none"
                     >
                       {overOptions.map((idx) => {
                         const locked = isOverLocked({
@@ -470,10 +476,10 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
                 </div>
 
                 <div>
-                  <span className="block text-xs font-medium text-slate-300 mb-2">
-                    Runs Bucket
+                  <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+                    Choose Runs Bucket
                   </span>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {BUCKETS.map((b) => {
                       const active = bucket === b.value;
                       return (
@@ -481,14 +487,23 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
                           key={b.value}
                           type="button"
                           onClick={() => setBucket(b.value)}
-                          className={`rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-emerald-400 ${
+                          className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#5B3DF5] ${
                             active
-                              ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
-                              : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700'
+                              ? 'border-[#10B981] bg-emerald-50/85 ring-2 ring-emerald-200 shadow-xs'
+                              : 'border-slate-200 bg-slate-50/70 hover:border-indigo-300'
                           }`}
                         >
-                          <div className="text-sm font-bold">{b.label}</div>
-                          <div className="mt-0.5 text-[11px] text-slate-400">{b.hint}</div>
+                          <div className="text-lg mb-1">{b.icon}</div>
+                          <div className="font-display font-bold text-base text-slate-900">
+                            {b.label}
+                          </div>
+                          <div
+                            className={`text-xs mt-0.5 font-semibold ${
+                              active ? 'text-emerald-700' : 'text-slate-500'
+                            }`}
+                          >
+                            {b.hint}
+                          </div>
                         </button>
                       );
                     })}
@@ -498,7 +513,7 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
                 {submitError && (
                   <div
                     role="alert"
-                    className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+                    className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700"
                   >
                     {submitError}
                   </div>
@@ -507,7 +522,7 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
                 {submitSuccess && (
                   <div
                     role="status"
-                    className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200"
+                    className="rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800"
                   >
                     {submitSuccess}
                   </div>
@@ -516,112 +531,112 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
                 <button
                   type="submit"
                   disabled={submitting || selectedOverLocked}
-                  className="w-full rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                  className="btn-tactile w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-[#10B981] text-white font-display font-bold text-base tracking-wide shadow-[0_5px_0_#059669,0_10px_20px_rgba(16,185,129,0.28)] hover:brightness-105 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
                 >
-                  {submitting
-                    ? 'Submitting...'
-                    : selectedOverLocked
-                      ? 'Over Already Started'
-                      : 'Lock Prediction'}
+                  <span>🔒</span>
+                  <span>
+                    {submitting
+                      ? 'Locking...'
+                      : selectedOverLocked
+                        ? 'Over Already Started'
+                        : 'Lock Prediction'}
+                  </span>
                 </button>
               </form>
             )}
-          </section>
+          </BroadcastCard>
 
           {/* My Predictions List */}
-          <section
-            aria-label="Your predictions"
-            className="lg:col-span-7 rounded-2xl border border-slate-800/90 bg-[#0D1424] p-5 sm:p-6 shadow-lg"
-          >
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-800/80">
+          <BroadcastCard aria-label="Your predictions" className="lg:col-span-6 p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
-                <h2 className="text-base font-bold text-white">Your Predictions</h2>
-                <p className="text-xs text-slate-400">
+                <h2 className="font-display font-bold text-xl text-slate-900">Your Predictions</h2>
+                <p className="text-xs font-medium text-slate-500">
                   Scored automatically when each over completes
                 </p>
               </div>
-              <span className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs font-medium tabular-nums text-slate-300">
-                {predictions.length} total
-              </span>
+              <div className="flex items-center gap-1.5">
+                <StatusBadge variant="live">{myTotalPoints} pts</StatusBadge>
+                <StatusBadge variant="ai">{myExactHits} exact</StatusBadge>
+                <StatusBadge variant="neutral">{predictions.length} total</StatusBadge>
+              </div>
             </div>
 
             {predsLoading && (
-              <div className="py-10 text-center text-sm text-slate-400">
+              <div className="py-10 text-center text-sm font-medium text-slate-500">
                 Loading your predictions...
               </div>
             )}
 
             {!predsLoading && predsError && (
-              <div
-                role="alert"
-                className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200"
-              >
-                {predsError}
-              </div>
+              <ErrorBanner message={predsError} onRetry={() => loadPredictions(selectedMatchId)} />
             )}
 
             {!predsLoading && !predsError && predictions.length === 0 && (
-              <div className="py-12 text-center text-sm text-slate-400">
+              <div className="py-12 text-center text-sm font-medium text-slate-500">
                 You have not submitted any predictions for this match yet.
               </div>
             )}
 
             {!predsLoading && !predsError && predictions.length > 0 && (
-              <div className="mt-4 space-y-2.5">
+              <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1 kb-scroll">
                 {predictions.map((pred) => {
                   const isScored = pred.status === 'SCORED';
                   return (
                     <div
                       key={pred.id}
-                      className="rounded-xl border border-slate-800/80 bg-[#090F1D] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                      className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
+                        isScored
+                          ? 'border-slate-200 bg-slate-50/75'
+                          : 'border-indigo-200 bg-indigo-50/50'
+                      }`}
                     >
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-white">
+                          <span className="font-display font-bold text-sm sm:text-base text-slate-900">
                             Innings {pred.innings} &middot; Over {pred.over + 1}
                           </span>
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
-                              isScored
-                                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
-                                : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-                            }`}
-                          >
+                          <StatusBadge variant={isScored ? 'live' : 'warning'}>
                             {pred.status}
-                          </span>
+                          </StatusBadge>
                         </div>
-                        <p className="mt-1 text-xs text-slate-400">
-                          Predicted:{' '}
-                          <span className="font-semibold text-slate-200">{pred.bucket}</span>
+                        <p className="text-xs font-medium text-slate-500 mt-1">
+                          Predicted: <strong className="text-slate-800">{pred.bucket}</strong>
                           {isScored && (
                             <>
                               {' '}
                               &middot; Actual:{' '}
-                              <span className="font-semibold text-slate-200">
+                              <strong className="text-slate-700">
                                 {pred.actualRuns} runs ({pred.actualBucket})
-                              </span>
+                              </strong>
                             </>
                           )}
                         </p>
                       </div>
 
-                      <div className="text-left sm:text-right">
-                        <span
-                          className={`text-base font-bold tabular-nums ${
-                            isScored && pred.pointsAwarded > 0
-                              ? 'text-emerald-300'
-                              : 'text-slate-400'
-                          }`}
-                        >
-                          {isScored ? `+${pred.pointsAwarded} pts` : 'Pending'}
-                        </span>
+                      <div className="text-right shrink-0">
+                        {isScored ? (
+                          <span
+                            className={`px-3 py-1 rounded-xl font-display font-bold text-sm shadow-xs ${
+                              pred.pointsAwarded > 0
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            +{pred.pointsAwarded} pts
+                          </span>
+                        ) : (
+                          <span className="px-3 py-1 rounded-xl bg-white border border-indigo-200 text-[#5B3DF5] font-bold text-xs">
+                            ⏳ Pending
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
-          </section>
+          </BroadcastCard>
         </div>
       )}
     </div>

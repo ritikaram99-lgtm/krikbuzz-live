@@ -178,6 +178,41 @@ Streams all committed deliveries after `since` in ascending `sequenceNumber` ord
     }
   }
   ```
+- **Commentary Event Format:**
+  ```json
+  {
+    "type": "commentary",
+    "commentary": {
+      "ballId": "cl...",
+      "matchId": "demo",
+      "seq": 11,
+      "innings": 1,
+      "over": 1,
+      "ballInOver": 5,
+      "text": "1.5: FOUR! Crisp stroke...",
+      "source": "gemini",
+      "createdAt": "..."
+    }
+  }
+  ```
+
+## AI Cricket Brain
+
+### `GET /api/matches/:id/commentary?limit=20`
+
+Returns recent persisted ball commentary for the match.
+
+- **Authentication:** None
+- **Response `200 OK`:** `{ "matchId": "demo", "commentary": [ ... ] }`
+
+### `POST /api/matches/:id/ask`
+
+Answers a fan's question grounded in persisted match and delivery data.
+
+- **Authentication:** Required
+- **Rate Limit:** 5 questions per 30 seconds per user per match (`429` with `Retry-After`)
+- **Request Body:** `{ "question": "What is India's current run rate?" }` (`3–300` chars)
+- **Response `200 OK`:** `{ "matchId": "demo", "question": "...", "answer": "...", "source": "gemini", "contextSummary": { "innings": 1, "score": "22/0", "overs": "2.0", "runRate": 11 } }`
 
 ## Over Predictions
 

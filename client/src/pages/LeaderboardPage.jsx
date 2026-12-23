@@ -1,15 +1,37 @@
 import { useCallback, useEffect, useState } from 'react';
+import {
+  BroadcastCard,
+  EmptyState,
+  ErrorBanner,
+  SkeletonBlock,
+  StatusBadge,
+} from '../components/ui.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { fetchLeaderboard } from '../services/leaderboardApi.js';
 
 const PAGE_SIZE = 20;
 
-const PODIUM_STYLES = {
-  1: 'border-amber-400/40 bg-gradient-to-b from-amber-500/15 to-[#0D1424] text-amber-300',
-  2: 'border-slate-400/40 bg-gradient-to-b from-slate-400/10 to-[#0D1424] text-slate-200',
-  3: 'border-orange-500/30 bg-gradient-to-b from-orange-500/10 to-[#0D1424] text-orange-300',
-};
+const AVATAR_COLORS = [
+  'from-amber-400 to-orange-500',
+  'from-indigo-500 to-purple-600',
+  'from-emerald-400 to-teal-600',
+  'from-sky-400 to-blue-600',
+  'from-rose-400 to-pink-600',
+];
+
+function getInitials(name = '') {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || '')
+      .join('') || 'F'
+  );
+}
 
 export default function LeaderboardPage() {
+  const { user } = useAuth();
   const [entries, setEntries] = useState([]);
   const [pagination, setPagination] = useState({
     limit: PAGE_SIZE,
@@ -44,19 +66,19 @@ export default function LeaderboardPage() {
   const topThree = pagination.offset === 0 ? entries.slice(0, 3) : [];
 
   return (
-    <div className="space-y-6">
-      <section
+    <div className="space-y-5 sm:space-y-6">
+      <BroadcastCard
         aria-label="Leaderboard header"
-        className="rounded-2xl border border-slate-800/90 bg-[#0D1424] p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+        className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
       >
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-            Fan Standings
-          </p>
-          <h1 className="mt-1 text-xl sm:text-2xl font-bold text-white">
-            Prediction Leaderboard
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#5B3DF5]">
+            Fan Standings · Live
+          </span>
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 mt-0.5">
+            🏆 Prediction Leaderboard
           </h1>
-          <p className="mt-1 text-xs sm:text-sm text-slate-400">
+          <p className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
             Ranked by total points, exact predictions, and scoring efficiency.
           </p>
         </div>
@@ -65,123 +87,158 @@ export default function LeaderboardPage() {
           type="button"
           onClick={() => loadLeaderboard(pagination.offset)}
           disabled={loading}
-          className="self-start sm:self-auto rounded-lg border border-slate-700 bg-slate-800/80 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-60 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-400"
+          className="btn-tactile self-start sm:self-auto rounded-2xl bg-[#5B3DF5] hover:bg-indigo-700 px-4 py-2 text-xs font-extrabold text-white shadow-[0_4px_0_#4328D4] disabled:opacity-60 cursor-pointer"
         >
-          {loading ? 'Refreshing...' : 'Refresh'}
+          {loading ? 'Refreshing...' : '🔄 Refresh'}
         </button>
-      </section>
+      </BroadcastCard>
 
       {loading && (
         <div className="space-y-4" aria-busy="true" aria-label="Loading leaderboard">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="h-32 rounded-2xl border border-slate-800 bg-slate-900/60 animate-pulse" />
-            <div className="h-32 rounded-2xl border border-slate-800 bg-slate-900/60 animate-pulse" />
-            <div className="h-32 rounded-2xl border border-slate-800 bg-slate-900/60 animate-pulse" />
+            <SkeletonBlock className="h-32" />
+            <SkeletonBlock className="h-32" />
+            <SkeletonBlock className="h-32" />
           </div>
-          <div className="h-64 rounded-2xl border border-slate-800 bg-slate-900/60 animate-pulse" />
+          <SkeletonBlock className="h-64" />
         </div>
       )}
 
       {!loading && error && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center"
-        >
-          <p className="text-sm font-medium text-rose-200">{error}</p>
-          <button
-            type="button"
-            onClick={() => loadLeaderboard(pagination.offset)}
-            className="mt-4 rounded-lg border border-rose-400/40 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
-          >
-            Retry
-          </button>
-        </div>
+        <ErrorBanner
+          title="Unable to load leaderboard"
+          message={error}
+          onRetry={() => loadLeaderboard(pagination.offset)}
+        />
       )}
 
       {!loading && !error && entries.length === 0 && (
-        <div className="rounded-2xl border border-slate-800 bg-[#0D1424] p-10 text-center">
-          <h2 className="text-lg font-semibold text-white">No scored predictions yet</h2>
-          <p className="mt-2 text-sm text-slate-400">
-            Submit over predictions and wait for an over to complete to appear on the leaderboard.
-          </p>
-        </div>
+        <EmptyState
+          title="No scored predictions yet"
+          description="Submit over predictions and wait for an over to complete to appear on the leaderboard."
+        />
       )}
 
       {!loading && !error && entries.length > 0 && (
         <>
           {topThree.length > 0 && (
-            <section
-              aria-label="Top performers"
-              className="grid grid-cols-1 sm:grid-cols-3 gap-4"
-            >
-              {topThree.map((entry) => (
-                <div
-                  key={entry.userId}
-                  className={`rounded-2xl border p-5 shadow-lg ${
-                    PODIUM_STYLES[entry.rank] || 'border-slate-800 bg-[#0D1424]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-widest">
-                      Rank #{entry.rank}
-                    </span>
-                    <span className="text-xs text-slate-400 tabular-nums">
-                      {entry.correctPredictions} exact
-                    </span>
+            <section aria-label="Top performers" className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {topThree.map((entry, idx) => {
+                const isMe = user?.id && entry.userId === user.id;
+                const medal = idx === 0 ? '🏆' : idx === 1 ? '🥈' : '🥉';
+                const cardBg =
+                  idx === 0
+                    ? 'bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 border-amber-300'
+                    : 'bg-white border-slate-200';
+                const avatarGrad = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+
+                return (
+                  <div
+                    key={entry.userId}
+                    className={`rounded-3xl border-2 p-5 shadow-sm flex items-center justify-between gap-3 ${cardBg} ${
+                      isMe ? 'ring-2 ring-emerald-400' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative shrink-0">
+                        <div
+                          className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${avatarGrad} text-white font-display font-bold text-base flex items-center justify-center shadow-sm ring-2 ring-white`}
+                        >
+                          {getInitials(entry.name)}
+                        </div>
+                        <span
+                          className={`absolute -top-2 -left-2 w-6 h-6 rounded-full font-display font-bold text-[11px] flex items-center justify-center border-2 border-white shadow-xs ${
+                            idx === 0
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-slate-200 text-slate-800'
+                          }`}
+                        >
+                          #{entry.rank}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-display font-bold text-base text-slate-900 truncate">
+                            {entry.name}
+                          </span>
+                          {isMe && <StatusBadge variant="live">YOU</StatusBadge>}
+                        </div>
+                        <p className="text-xs font-semibold text-slate-500 mt-0.5 tabular-nums">
+                          {entry.scoredPredictions} scored &middot; {entry.correctPredictions} exact
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div className="text-xl">{medal}</div>
+                      <div className="font-display font-bold text-xl text-[#5B3DF5] tabular-nums">
+                        {entry.totalPoints}{' '}
+                        <span className="text-[11px] font-sans font-bold text-slate-500">pts</span>
+                      </div>
+                    </div>
                   </div>
-                  <p className="mt-3 text-lg font-bold text-white truncate">{entry.name}</p>
-                  <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-300">
-                    {entry.totalPoints} <span className="text-xs font-normal text-slate-400">pts</span>
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400 tabular-nums">
-                    {entry.scoredPredictions} scored{' '}
-                    {entry.scoredPredictions === 1 ? 'prediction' : 'predictions'}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </section>
           )}
 
           {/* Full Standings Table */}
-          <section
-            aria-label="Full standings"
-            className="rounded-2xl border border-slate-800/90 bg-[#0D1424] overflow-hidden shadow-lg"
-          >
+          <BroadcastCard aria-label="Full standings" className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-800/80 bg-[#090F1D] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    <th className="px-5 py-3.5">Rank</th>
-                    <th className="px-5 py-3.5">Player</th>
-                    <th className="px-5 py-3.5 text-right">Points</th>
-                    <th className="px-5 py-3.5 text-right">Exact (10pt)</th>
-                    <th className="px-5 py-3.5 text-right">Scored</th>
+                  <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                    <th className="py-3.5 px-4 sm:px-6">Rank</th>
+                    <th className="py-3.5 px-4">Fan</th>
+                    <th className="py-3.5 px-4 text-right">Points</th>
+                    <th className="py-3.5 px-4 text-right">Exact (10pt)</th>
+                    <th className="py-3.5 px-4 sm:px-6 text-right">Scored</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60 text-sm">
-                  {entries.map((entry) => (
-                    <tr key={entry.userId} className="hover:bg-slate-900/40 transition-colors">
-                      <td className="px-5 py-3.5 font-mono font-bold text-slate-300 tabular-nums">
-                        #{entry.rank}
-                      </td>
-                      <td className="px-5 py-3.5 font-semibold text-white">{entry.name}</td>
-                      <td className="px-5 py-3.5 text-right font-bold tabular-nums text-emerald-300">
-                        {entry.totalPoints}
-                      </td>
-                      <td className="px-5 py-3.5 text-right tabular-nums text-slate-300">
-                        {entry.correctPredictions}
-                      </td>
-                      <td className="px-5 py-3.5 text-right tabular-nums text-slate-400">
-                        {entry.scoredPredictions}
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {entries.map((entry, idx) => {
+                    const isMe = user?.id && entry.userId === user.id;
+                    const avatarGrad = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+                    return (
+                      <tr
+                        key={entry.userId}
+                        className={`transition-colors ${
+                          isMe ? 'bg-emerald-50/70 font-bold' : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        <td className="py-3.5 px-4 sm:px-6 font-display font-bold text-slate-700 tabular-nums">
+                          #{entry.rank}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br ${avatarGrad} text-white font-display font-bold text-xs flex items-center justify-center`}
+                            >
+                              {getInitials(entry.name)}
+                            </span>
+                            <span className="text-slate-900 font-bold">{entry.name}</span>
+                            {isMe && <StatusBadge variant="live">YOU</StatusBadge>}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-display font-bold text-base text-[#5B3DF5] tabular-nums">
+                          {entry.totalPoints}
+                        </td>
+                        <td className="py-3.5 px-4 text-right text-slate-600 font-semibold tabular-nums">
+                          {entry.correctPredictions}
+                        </td>
+                        <td className="py-3.5 px-4 sm:px-6 text-right text-slate-600 font-semibold tabular-nums">
+                          {entry.scoredPredictions}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {pagination.total > pagination.limit && (
-              <div className="flex items-center justify-between border-t border-slate-800/80 px-5 py-3.5 text-xs text-slate-400">
+              <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3.5 text-xs font-semibold text-slate-500">
                 <span>
                   Showing {pagination.offset + 1}–{pagination.offset + entries.length} of{' '}
                   {pagination.total}
@@ -193,7 +250,7 @@ export default function LeaderboardPage() {
                     onClick={() =>
                       loadLeaderboard(Math.max(0, pagination.offset - pagination.limit))
                     }
-                    className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 disabled:opacity-40"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 disabled:opacity-40"
                   >
                     Previous
                   </button>
@@ -201,14 +258,14 @@ export default function LeaderboardPage() {
                     type="button"
                     disabled={!pagination.hasMore}
                     onClick={() => loadLeaderboard(pagination.offset + pagination.limit)}
-                    className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 disabled:opacity-40"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 disabled:opacity-40"
                   >
                     Next
                   </button>
                 </div>
               </div>
             )}
-          </section>
+          </BroadcastCard>
         </>
       )}
     </div>

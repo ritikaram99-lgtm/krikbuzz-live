@@ -1,5 +1,7 @@
 import { AppError } from '../utils/AppError.js';
 import * as matchService from '../services/matchService.js';
+import * as commentaryService from '../services/commentaryService.js';
+import * as inningsSummaryService from '../services/inningsSummaryService.js';
 
 /**
  * GET /api/matches
@@ -44,6 +46,36 @@ export async function getMatchBalls(req, res, next) {
 
     const result = await matchService.getBallsSince(req.params.id, since, limit);
     res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/matches/:id/commentary?limit=20
+ */
+export async function getMatchCommentary(req, res, next) {
+  try {
+    const limitRaw = req.query.limit ?? '20';
+    if (!/^\d+$/.test(String(limitRaw)) || Number(limitRaw) < 1) {
+      throw new AppError('Query parameter "limit" must be a positive integer', 400);
+    }
+    const limit = Math.min(Number(limitRaw), 50);
+
+    const commentary = await commentaryService.getMatchCommentary(req.params.id, limit);
+    res.status(200).json({ matchId: req.params.id, commentary });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/matches/:id/summary
+ */
+export async function getMatchSummary(req, res, next) {
+  try {
+    const summary = await inningsSummaryService.getLatestInningsSummary(req.params.id);
+    res.status(200).json({ matchId: req.params.id, summary });
   } catch (err) {
     next(err);
   }

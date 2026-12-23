@@ -1,12 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AuthPanel from '../components/AuthPanel.jsx';
 import ConnectionStatus from '../components/ConnectionStatus.jsx';
+import {
+  BroadcastCard,
+  EmptyState,
+  ErrorBanner,
+  SkeletonBlock,
+} from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useMatchSocket } from '../hooks/useMatchSocket.js';
 import { fetchChatMessages, sendChatMessage } from '../services/chatApi.js';
 import { fetchMatchById, fetchMatches } from '../services/matchApi.js';
 
 const MAX_MESSAGE_LENGTH = 500;
+
+const QUICK_CHEERS = [
+  '🏏 What a massive SIX!!',
+  '🇮🇳 Come on India XI!',
+  '🔥 Great bowling!',
+  '😱 Nail-biting finish!',
+];
 
 function formatTimestamp(isoString) {
   if (!isoString) return '';
@@ -222,11 +235,10 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
     }
   }
 
-  async function handleSend(e) {
-    if (e) e.preventDefault();
+  async function sendText(textToSend) {
     if (!selectedMatchId || !token || sending) return;
 
-    const trimmed = draft.trim();
+    const trimmed = textToSend.trim();
     if (!trimmed) {
       setSendError('Please enter a message before sending.');
       return;
@@ -248,9 +260,9 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
     } catch (err) {
       if (!handleAuthError(err)) {
         if (err?.status === 422) {
-          setSendError(`Moderation blocked: ${err.message}`);
+          setSendError(`🛡️ AI Moderation (422): ${err.message}`);
         } else if (err?.status === 429) {
-          setSendError(`Slow down: ${err.message}`);
+          setSendError(`⏱️ Rate Limit: ${err.message}`);
         } else {
           setSendError(err?.message || 'Failed to send message');
         }
@@ -258,6 +270,11 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
     } finally {
       setSending(false);
     }
+  }
+
+  function handleSend(e) {
+    if (e) e.preventDefault();
+    sendText(draft);
   }
 
   function handleComposerKeyDown(e) {
@@ -269,125 +286,109 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
 
   if (matchLoading) {
     return (
-      <div className="space-y-6" aria-busy="true" aria-label="Loading Fan Arena">
-        <div className="h-28 rounded-2xl border border-slate-800 bg-slate-900/60 animate-pulse" />
-        <div className="h-96 rounded-2xl border border-slate-800 bg-slate-900/60 animate-pulse" />
+      <div className="space-y-5" aria-busy="true" aria-label="Loading Fan Arena">
+        <SkeletonBlock className="h-24" />
+        <SkeletonBlock className="h-96" />
       </div>
     );
   }
 
   if (matchError) {
     return (
-      <div
-        role="alert"
-        className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center"
-      >
-        <p className="text-sm font-medium text-rose-200">{matchError}</p>
-        <button
-          type="button"
-          onClick={() => loadMatchContext(selectedMatchId)}
-          className="mt-4 rounded-lg border border-rose-400/40 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
-        >
-          Retry
-        </button>
-      </div>
+      <ErrorBanner
+        title="Unable to load Fan Arena"
+        message={matchError}
+        onRetry={() => loadMatchContext(selectedMatchId)}
+      />
     );
   }
 
   if (!match) {
     return (
-      <div className="rounded-2xl border border-slate-800 bg-[#0D1424] p-10 text-center">
-        <h1 className="text-lg font-semibold text-white">No matches available</h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Fan Arena requires an active or upcoming match.
-        </p>
-      </div>
+      <EmptyState
+        title="No matches available"
+        description="Fan Arena requires an active or upcoming match."
+      />
     );
   }
 
   const board = match.scoreboard;
 
   return (
-    <div className="space-y-6">
-      {/* Match Context & Live Room Header */}
-      <section
-        aria-label="Fan Arena header"
-        className="rounded-2xl border border-slate-800/90 bg-[#0D1424] p-5 sm:p-6 shadow-lg flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-            Fan Arena &middot; {match.status}
-          </p>
-          <h1 className="mt-1 text-xl sm:text-2xl font-bold text-white">
-            {match.teamA} vs {match.teamB}
-          </h1>
-          <p className="mt-1 text-sm text-slate-300 tabular-nums">
-            Innings {board?.innings ?? 1}:{' '}
-            <span className="font-bold text-white">
-              {board?.totalRuns ?? 0}/{board?.wickets ?? 0}
-            </span>{' '}
-            ({board?.overs ?? '0.0'} ov)
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {matches.length > 1 && (
-            <select
-              aria-label="Select match room"
-              value={selectedMatchId || ''}
-              onChange={(e) => loadMatchContext(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 focus-visible:outline-2 focus-visible:outline-emerald-400"
-            >
-              {matches.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {isAuthenticated && (
-            <ConnectionStatus
-              connectionState={connectionState}
-              reconnectAttempt={reconnectAttempt}
-              onReconnect={reconnectNow}
-            />
-          )}
-        </div>
-      </section>
-
+    <div className="space-y-5">
       {!isAuthenticated ? (
         <AuthPanel
           title="Sign in to Join Fan Arena"
           subtitle="Chat live with fellow cricket fans. AI-moderated & rate-limited for fair play."
         />
       ) : (
-        <section
-          aria-label="Live fan chat room"
-          className="rounded-2xl border border-slate-800/90 bg-[#0D1424] shadow-xl flex flex-col overflow-hidden"
-        >
-          {/* Room Subheader */}
-          <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-800/80 bg-[#090F1D]">
-            <div className="text-xs text-slate-400">
-              Signed in as <span className="font-semibold text-white">{user?.name}</span> &middot;
-              Max 5 messages / 10s
+        <BroadcastCard aria-label="Live fan chat room" className="overflow-hidden flex flex-col">
+          {/* Chat Header */}
+          <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-indigo-50/90 via-white to-emerald-50/70 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-[#5B3DF5] text-white flex items-center justify-center text-lg shadow-xs shrink-0">
+                🏟️
+              </div>
+              <div className="min-w-0">
+                <h1 className="font-display font-bold text-lg sm:text-xl text-slate-900 truncate">
+                  Fan Arena · {match.teamA} vs {match.teamB}
+                </h1>
+                <p className="text-xs font-medium text-slate-500">
+                  Signed in as <strong className="text-slate-800">{user?.name}</strong> ·{' '}
+                  <span className="tabular-nums">
+                    {board?.totalRuns ?? 0}/{board?.wickets ?? 0} ({board?.overs ?? '0.0'} ov)
+                  </span>{' '}
+                  · 5 msgs / 10s
+                </p>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => loadChatHistory(selectedMatchId)}
-              disabled={chatLoading}
-              className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
-            >
-              {chatLoading ? 'Loading...' : 'Refresh'}
-            </button>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {matches.length > 1 && (
+                <select
+                  aria-label="Select match room"
+                  value={selectedMatchId || ''}
+                  onChange={(e) => loadMatchContext(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700"
+                >
+                  {matches.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <ConnectionStatus
+                connectionState={connectionState}
+                reconnectAttempt={reconnectAttempt}
+                onReconnect={reconnectNow}
+              />
+            </div>
           </div>
 
-          {/* Chat Feed */}
+          {/* Moderation / Rate Limit Alert */}
+          {sendError && (
+            <div
+              role="alert"
+              className="mx-4 mt-3 px-4 py-2.5 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-between gap-2"
+            >
+              <span>{sendError}</span>
+              <button
+                type="button"
+                onClick={() => setSendError('')}
+                className="text-rose-600 font-extrabold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Chat Messages */}
           <div className="relative">
             <div
               ref={feedRef}
               onScroll={handleFeedScroll}
-              className="h-[420px] sm:h-[480px] overflow-y-auto px-4 sm:px-6 py-4 space-y-3"
+              className="h-[420px] sm:h-[470px] overflow-y-auto p-4 sm:p-6 space-y-3 bg-slate-50/60 kb-scroll"
             >
               {hasMore && (
                 <div className="text-center pb-2">
@@ -395,7 +396,7 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
                     type="button"
                     onClick={handleLoadOlder}
                     disabled={loadingOlder}
-                    className="rounded-lg border border-slate-700 bg-slate-800/70 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                   >
                     {loadingOlder ? 'Loading older messages...' : 'Load older messages'}
                   </button>
@@ -403,33 +404,21 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
               )}
 
               {chatLoading && messages.length === 0 && (
-                <div className="py-16 text-center text-sm text-slate-400">
+                <div className="py-16 text-center text-sm font-medium text-slate-500">
                   Loading match chat...
                 </div>
               )}
 
               {!chatLoading && chatError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-center text-xs text-rose-200"
-                >
-                  <p>{chatError}</p>
-                  <button
-                    type="button"
-                    onClick={() => loadChatHistory(selectedMatchId)}
-                    className="mt-2 underline hover:text-white"
-                  >
-                    Retry
-                  </button>
-                </div>
+                <ErrorBanner message={chatError} onRetry={() => loadChatHistory(selectedMatchId)} />
               )}
 
               {!chatLoading && !chatError && messages.length === 0 && (
                 <div className="py-16 text-center">
-                  <p className="text-base font-semibold text-white">
+                  <p className="font-display text-lg font-bold text-slate-900">
                     The stands are quiet... for now!
                   </p>
-                  <p className="mt-1 text-sm text-slate-400">
+                  <p className="mt-1 text-sm font-medium text-slate-500">
                     Be the first fan to cheer on {match.teamA} or {match.teamB}.
                   </p>
                 </div>
@@ -437,31 +426,33 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
 
               {messages.map((msg) => {
                 const isMine = msg.userId === user?.id;
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                  >
-                    <div
-                      className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 border ${
-                        isMine
-                          ? 'bg-emerald-500/15 border-emerald-500/30 text-slate-100 rounded-br-sm'
-                          : 'bg-[#090F1D] border-slate-800 text-slate-200 rounded-bl-sm'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-3 text-[11px] mb-1">
-                        <span
-                          className={`font-semibold ${
-                            isMine ? 'text-emerald-300' : 'text-sky-300'
-                          }`}
-                        >
-                          {isMine ? `${msg.userName} (You)` : msg.userName}
-                        </span>
-                        <span className="text-slate-500 tabular-nums">
-                          {formatTimestamp(msg.createdAt)}
-                        </span>
+                if (isMine) {
+                  return (
+                    <div key={msg.id} className="flex flex-col items-end">
+                      <div className="max-w-[85%] sm:max-w-[68%] rounded-2xl rounded-br-sm bg-gradient-to-br from-[#5B3DF5] to-violet-600 text-white px-4 py-2.5 shadow-sm">
+                        <div className="flex items-center justify-between gap-4 text-[10px] font-bold text-indigo-200 mb-0.5">
+                          <span>{msg.userName} (You)</span>
+                          <span className="tabular-nums">{formatTimestamp(msg.createdAt)}</span>
+                        </div>
+                        <p className="text-xs sm:text-sm font-medium whitespace-pre-wrap break-words leading-snug">
+                          {msg.text}
+                        </p>
                       </div>
-                      <p className="text-sm whitespace-pre-wrap break-words leading-relaxed">
+                    </div>
+                  );
+                }
+
+                return (
+                  <div key={msg.id} className="flex items-start gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-sky-500 text-white font-display font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      {msg.userName?.[0]?.toUpperCase() || 'F'}
+                    </div>
+                    <div className="max-w-[82%] sm:max-w-[68%] rounded-2xl rounded-bl-sm bg-white border border-slate-200/90 text-slate-800 px-4 py-2.5 shadow-xs">
+                      <div className="flex items-center justify-between gap-4 text-[10px] font-bold text-slate-400 mb-0.5">
+                        <span className="text-slate-700">{msg.userName}</span>
+                        <span className="tabular-nums">{formatTimestamp(msg.createdAt)}</span>
+                      </div>
+                      <p className="text-xs sm:text-sm font-medium whitespace-pre-wrap break-words leading-snug">
                         {msg.text}
                       </p>
                     </div>
@@ -474,65 +465,70 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
               <button
                 type="button"
                 onClick={() => scrollToBottom('smooth')}
-                className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-emerald-400/40 bg-[#0B1120]/95 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 shadow-lg hover:bg-slate-900"
+                className="btn-tactile absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-indigo-200 bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#5B3DF5] shadow-lg"
               >
                 New messages below &darr;
               </button>
             )}
           </div>
 
-          {/* Composer */}
-          <form
-            onSubmit={handleSend}
-            className="border-t border-slate-800/80 bg-[#090F1D] p-4 space-y-2.5"
-          >
-            {sendError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200"
-              >
-                {sendError}
-              </div>
-            )}
+          {/* Quick Cheers + Composer */}
+          <div className="p-3 sm:p-4 bg-white border-t border-slate-200/80 space-y-2.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 kb-scroll">
+              <span className="text-[11px] font-extrabold text-slate-400 shrink-0 mr-1">
+                Quick Cheer:
+              </span>
+              {QUICK_CHEERS.map((cheer) => (
+                <button
+                  key={cheer}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => sendText(cheer)}
+                  className="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-[#5B3DF5] text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  {cheer}
+                </button>
+              ))}
+            </div>
 
-            <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">
+            <form onSubmit={handleSend} className="flex gap-2 items-end">
               <div className="flex-1">
                 <label htmlFor="chat-composer" className="sr-only">
                   Chat message
                 </label>
                 <textarea
                   id="chat-composer"
-                  rows={2}
+                  rows={1}
                   maxLength={MAX_MESSAGE_LENGTH}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={handleComposerKeyDown}
-                  placeholder="Cheer on the match... (Enter to send, Shift+Enter for new line)"
-                  className="w-full resize-none rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                  placeholder="Cheer on the match... (Enter to send)"
+                  className="w-full resize-none px-4 py-3 rounded-2xl bg-slate-100/90 border border-slate-200 focus:bg-white focus:border-[#5B3DF5] focus:outline-none text-sm font-medium text-slate-800 placeholder:text-slate-400"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={sending || draft.trim().length === 0}
-                className="shrink-0 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                className="btn-tactile shrink-0 px-5 py-3 rounded-2xl bg-[#5B3DF5] hover:bg-indigo-700 text-white font-display font-bold text-sm shadow-[0_4px_0_#4328D4] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                {sending ? 'Sending...' : 'Send'}
+                {sending ? 'Sending...' : 'Send 🚀'}
               </button>
-            </div>
+            </form>
 
-            <div className="flex items-center justify-between text-[11px] text-slate-500">
+            <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
               <span>AI-moderated chat · Keep it respectful</span>
               <span
                 className={`tabular-nums ${
-                  draft.length >= MAX_MESSAGE_LENGTH ? 'text-amber-400' : ''
+                  draft.length >= MAX_MESSAGE_LENGTH ? 'text-amber-600 font-bold' : ''
                 }`}
               >
                 {draft.length} / {MAX_MESSAGE_LENGTH}
               </span>
             </div>
-          </form>
-        </section>
+          </div>
+        </BroadcastCard>
       )}
     </div>
   );

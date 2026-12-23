@@ -1,38 +1,39 @@
 import { formatBallOverNotation, getBallBadge } from '../utils/cricketFormatters.js';
+import { BroadcastCard } from './ui.jsx';
 
 const TONE_CLASSES = {
-  four: 'border-sky-400/40 bg-sky-500/15 text-sky-300',
-  six: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300',
-  wicket: 'border-rose-400/50 bg-rose-500/20 text-rose-300',
-  extra: 'border-amber-400/40 bg-amber-500/15 text-amber-300',
-  dot: 'border-slate-700 bg-slate-800/70 text-slate-400',
-  run: 'border-slate-700 bg-slate-800 text-slate-100',
+  four: 'bg-[#B8F135] text-slate-950 border-lime-400 shadow-xs',
+  six: 'bg-gradient-to-br from-emerald-400 to-[#10B981] text-white border-emerald-500 shadow-xs',
+  wicket: 'bg-rose-500 text-white border-rose-600 shadow-xs',
+  extra: 'bg-amber-100 text-amber-900 border-amber-300',
+  dot: 'bg-slate-100 text-slate-600 border-slate-200',
+  run: 'bg-indigo-50 text-[#5B3DF5] border-indigo-200',
 };
 
 export default function MatchStats({ balls = [], lastSequence = 0 }) {
   const recentBalls = balls.slice(0, 12);
 
   return (
-    <section
-      aria-label="Recent deliveries"
-      className="rounded-2xl border border-slate-800/90 bg-[#0D1424] p-5 shadow-lg"
-    >
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-          Recent Deliveries
-        </h2>
-        <span className="text-xs font-mono text-slate-400">
+    <BroadcastCard aria-label="Recent deliveries" className="p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true">🎯</span>
+          <h2 className="font-display font-bold text-sm sm:text-base text-slate-800 uppercase tracking-wide">
+            Recent Deliveries
+          </h2>
+        </div>
+        <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold tabular-nums">
           Seq #{lastSequence}
         </span>
       </div>
 
       {recentBalls.length === 0 ? (
-        <p className="text-sm text-slate-400">
+        <p className="text-sm font-medium text-slate-500">
           Waiting for the first delivery from the match engine...
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {recentBalls.map((ball) => {
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 kb-scroll">
+          {recentBalls.map((ball, idx) => {
             const badge = getBallBadge(ball);
             const toneClass = TONE_CLASSES[badge.tone] || TONE_CLASSES.run;
 
@@ -40,7 +41,9 @@ export default function MatchStats({ balls = [], lastSequence = 0 }) {
               <div
                 key={ball.sequenceNumber}
                 title={`Over ${formatBallOverNotation(ball)} — ${ball.bowler} to ${ball.batter}: ${badge.description}`}
-                className={`flex h-9 min-w-[2.25rem] px-2 items-center justify-center rounded-lg border text-xs font-bold tabular-nums transition-transform ${toneClass}`}
+                className={`shrink-0 min-w-[38px] h-9 px-2.5 rounded-xl border-2 font-display font-bold text-sm flex items-center justify-center ${toneClass} ${
+                  idx === 0 ? 'animate-chip-in ring-2 ring-indigo-300' : ''
+                }`}
               >
                 {badge.label}
               </div>
@@ -48,6 +51,6 @@ export default function MatchStats({ balls = [], lastSequence = 0 }) {
           })}
         </div>
       )}
-    </section>
+    </BroadcastCard>
   );
 }

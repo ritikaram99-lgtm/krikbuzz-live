@@ -4,6 +4,8 @@ import { env } from './config/env.js';
 import { prisma } from './config/prisma.js';
 import { ensureDemoMatch } from './services/matchService.js';
 import { setChatBroadcaster } from './services/chatService.js';
+import { generateAndPersistCommentary } from './services/commentaryService.js';
+import { generateInningsSummary } from './services/inningsSummaryService.js';
 import { startSimulator, stopAllSimulators } from './services/simulatorService.js';
 import { createMatchWebSocketServer } from './ws/wsServer.js';
 
@@ -21,8 +23,20 @@ async function start() {
   });
 
   await startSimulator({
-    onBallCommitted: (ball) => {
+    onBallCommitted: (ball, match) => {
       wsServer.broadcastBall(ball.matchId, ball);
+      // Fire-and-forget async commentary so AI latency never blocks ball delivery
+      void generateAndPersistCommentary(ball, match, {
+        broadcastFn: (mId, commentary) => wsServer.broadcastCommentary(mId, commentary),
+      });
+
+      const inningsEnded =
+        match.wickets >= 10 || match.legalBalls >= match.totalOvers * 6;
+      if (inningsEnded) {
+        void generateInningsSummary(match, {
+          broadcastFn: (mId, summary) => wsServer.broadcastInningsSummary(mId, summary),
+        });
+      }
     },
   });
 }

@@ -2,6 +2,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { prisma } from '../config/prisma.js';
 
 const REPLAY_BATCH_SIZE = 200;
+const MAX_LIVE_BUFFER = 1000;
 
 function serializeBallEvent(ball) {
   return JSON.stringify({
@@ -15,6 +16,20 @@ function serializeChatEvent(message) {
   return JSON.stringify({
     type: 'chat',
     message,
+  });
+}
+
+function serializeCommentaryEvent(commentary) {
+  return JSON.stringify({
+    type: 'commentary',
+    commentary,
+  });
+}
+
+function serializeInningsSummaryEvent(summary) {
+  return JSON.stringify({
+    type: 'innings_summary',
+    summary,
   });
 }
 
@@ -88,6 +103,11 @@ export function createMatchWebSocketServer(httpServer) {
       }
 
       if (client.state === 'REPLAYING') {
+        if (client.liveBuffer.length >= MAX_LIVE_BUFFER) {
+          removeSubscriber(matchId, client);
+          client.ws.close(1013, 'Client replay buffer overflow');
+          continue;
+        }
         client.liveBuffer.push(ball);
       } else {
         sendBallToClient(client, ball);
@@ -106,6 +126,44 @@ export function createMatchWebSocketServer(httpServer) {
     }
 
     const payload = serializeChatEvent(message);
+    for (const client of subscribers) {
+      if (client.ws.readyState !== WebSocket.OPEN) {
+        removeSubscriber(matchId, client);
+        continue;
+      }
+      client.ws.send(payload);
+    }
+  }
+
+  /**
+   * Broadcast generated ball commentary without altering ball sequence numbers.
+   */
+  function broadcastCommentary(matchId, commentary) {
+    const subscribers = subscribersByMatch.get(matchId);
+    if (!subscribers || subscribers.size === 0) {
+      return;
+    }
+
+    const payload = serializeCommentaryEvent(commentary);
+    for (const client of subscribers) {
+      if (client.ws.readyState !== WebSocket.OPEN) {
+        removeSubscriber(matchId, client);
+        continue;
+      }
+      client.ws.send(payload);
+    }
+  }
+
+  /**
+   * Broadcast an AI innings summary when an innings concludes.
+   */
+  function broadcastInningsSummary(matchId, summary) {
+    const subscribers = subscribersByMatch.get(matchId);
+    if (!subscribers || subscribers.size === 0) {
+      return;
+    }
+
+    const payload = serializeInningsSummaryEvent(summary);
     for (const client of subscribers) {
       if (client.ws.readyState !== WebSocket.OPEN) {
         removeSubscriber(matchId, client);
@@ -137,6 +195,7 @@ export function createMatchWebSocketServer(httpServer) {
 
     const { matchId, since } = params;
 
+    let registeredClient = null;
     try {
       const match = await prisma.match.findUnique({
         where: { id: matchId },
@@ -162,6 +221,7 @@ export function createMatchWebSocketServer(httpServer) {
         lastSentSeq: since,
         liveBuffer: [],
       };
+      registeredClient = client;
 
       addSubscriber(matchId, client);
 
@@ -213,6 +273,9 @@ export function createMatchWebSocketServer(httpServer) {
       client.liveBuffer = [];
       client.state = 'LIVE';
     } catch (err) {
+      if (registeredClient) {
+        removeSubscriber(matchId, registeredClient);
+      }
       console.error('[WS] Connection error:', err.message);
       if (ws.readyState === WebSocket.OPEN) {
         ws.close(1011, 'Internal server error');
@@ -224,6 +287,8 @@ export function createMatchWebSocketServer(httpServer) {
     wss,
     broadcastBall,
     broadcastChat,
+    broadcastCommentary,
+    broadcastInningsSummary,
     close() {
       for (const client of wss.clients) {
         client.terminate();

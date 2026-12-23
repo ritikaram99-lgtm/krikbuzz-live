@@ -66,6 +66,10 @@ export function buildNextDelivery(match) {
       ? 2
       : 1
     : match.currentInnings;
+  const targetCycle =
+    startNewInnings && match.currentInnings === 2
+      ? (match.cycle || 1) + 1
+      : match.cycle || 1;
 
   const nextSeq = match.lastSequence + 1;
   const outcome = OUTCOME_PATTERN[(nextSeq - 1) % OUTCOME_PATTERN.length];
@@ -119,6 +123,7 @@ export function buildNextDelivery(match) {
     delivery,
     nextPlayers: {
       startNewInnings,
+      cycle: targetCycle,
       currentInnings: targetInnings,
       striker,
       nonStriker,

@@ -5,7 +5,7 @@ const NAV_ITEMS = [
   { id: 'match-centre', label: 'Match Centre', enabled: true },
   { id: 'predictions', label: 'Predictions', enabled: true },
   { id: 'leaderboard', label: 'Leaderboard', enabled: true },
-  { id: 'fan-arena', label: 'Fan Arena', enabled: false },
+  { id: 'fan-arena', label: 'Fan Arena', enabled: true },
 ];
 
 export default function AppLayout({

@@ -53,6 +53,7 @@ export async function submitPrediction({ matchId, userId, innings, over, bucket 
           id: true,
           status: true,
           totalOvers: true,
+          cycle: true,
           currentInnings: true,
           legalBalls: true,
           wickets: true,
@@ -88,9 +89,9 @@ export async function submitPrediction({ matchId, userId, innings, over, bucket 
         }
       }
 
-      // An over begins with its first delivery, including illegal deliveries (wides/no-balls)
+      // An over begins with its first delivery in the current cycle (including wides/no-balls)
       const firstDelivery = await tx.ball.findFirst({
-        where: { matchId, innings, over },
+        where: { matchId, cycle: match.cycle, innings, over },
         select: { id: true },
       });
 
@@ -102,6 +103,7 @@ export async function submitPrediction({ matchId, userId, innings, over, bucket 
         data: {
           matchId,
           userId,
+          cycle: match.cycle,
           innings,
           over,
           bucket,
@@ -140,9 +142,12 @@ export async function getUserPredictionsForMatch(matchId, userId) {
  * Score all PENDING predictions for an over once it has 6 legal deliveries
  * or the innings has ended. Idempotent via status: 'PENDING' guard.
  */
-export async function scoreOverPredictions(tx, { matchId, innings, over, inningsEnded = false }) {
+export async function scoreOverPredictions(
+  tx,
+  { matchId, cycle = 1, innings, over, inningsEnded = false }
+) {
   const balls = await tx.ball.findMany({
-    where: { matchId, innings, over },
+    where: { matchId, cycle, innings, over },
     select: { runs: true, extras: true, isLegal: true },
   });
 
@@ -155,7 +160,7 @@ export async function scoreOverPredictions(tx, { matchId, innings, over, innings
   const actualBucket = getBucketForRuns(actualRuns);
 
   const pendingPredictions = await tx.prediction.findMany({
-    where: { matchId, innings, over, status: 'PENDING' },
+    where: { matchId, cycle, innings, over, status: 'PENDING' },
     select: { id: true, bucket: true },
   });
 

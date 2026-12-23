@@ -50,6 +50,7 @@ model Match {
   teamB          String        @default("Australia XI")
   status         MatchStatus   @default(UPCOMING)
   totalOvers     Int           @default(20)
+  cycle          Int           @default(1)
   currentInnings Int           @default(1)
   totalRuns      Int           @default(0)
   wickets        Int           @default(0)
@@ -71,6 +72,7 @@ model Match {
 model Ball {
   id              String    @id @default(cuid())
   matchId         String
+  cycle           Int       @default(1)
   innings         Int
   sequenceNumber  Int
   over            Int
@@ -90,12 +92,14 @@ model Ball {
 
   @@unique([matchId, sequenceNumber])
   @@index([matchId, innings, over])
+  @@index([matchId, cycle, innings, over])
 }
 
 model Prediction {
   id            String           @id @default(cuid())
   matchId       String
   userId        String
+  cycle         Int              @default(1)
   innings       Int
   over          Int
   bucket        String
@@ -110,8 +114,8 @@ model Prediction {
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([matchId, userId, innings, over])
-  @@index([matchId, innings, over])
+  @@unique([matchId, cycle, userId, innings, over])
+  @@index([matchId, cycle, innings, over])
   @@index([userId, status])
 }
 

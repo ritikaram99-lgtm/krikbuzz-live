@@ -223,4 +223,87 @@ describe('Over Predictions & Leaderboard (integration)', () => {
     assert.equal(pagedRes.body.entries[0].rank, 2);
     assert.equal(pagedRes.body.pagination.hasMore, true);
   });
+
+  it('allows predicting Over 4 in a fresh cycle even when cycle 1 has Over 4 deliveries, and preserves cycle 1 scores', async () => {
+    // Seed a historical Cycle 1 Over 4 (over: 3) ball and transition match into Cycle 2, Innings 1, 2.0 overs
+    await prisma.ball.create({
+      data: {
+        matchId: TEST_MATCH_ID,
+        cycle: 1,
+        innings: 1,
+        sequenceNumber: 900,
+        over: 3,
+        ballInOver: 1,
+        batter: 'R. Sharma',
+        bowler: 'M. Starc',
+        runs: 4,
+        extras: 0,
+        extraType: 'NONE',
+        isWicket: false,
+        isLegal: true,
+      },
+    });
+
+    await prisma.match.update({
+      where: { id: TEST_MATCH_ID },
+      data: {
+        cycle: 2,
+        currentInnings: 1,
+        legalBalls: 12,
+        totalRuns: 22,
+        wickets: 0,
+        lastSequence: 900,
+      },
+    });
+
+    // Fresh Cycle 2 can predict Over 4 (over: 3) despite Cycle 1 having an Over 4 ball
+    const cycle2Pred = await request(app)
+      .post(`/api/matches/${TEST_MATCH_ID}/predictions`)
+      .set('Authorization', `Bearer ${fan1Token}`)
+      .send({ innings: 1, over: 3, bucket: '6-10' });
+    assert.equal(cycle2Pred.status, 201);
+    assert.equal(cycle2Pred.body.prediction.cycle, 2);
+
+    // Duplicate prediction within Cycle 2 is rejected
+    const dupCycle2 = await request(app)
+      .post(`/api/matches/${TEST_MATCH_ID}/predictions`)
+      .set('Authorization', `Bearer ${fan1Token}`)
+      .send({ innings: 1, over: 3, bucket: '11+' });
+    assert.equal(dupCycle2.status, 409);
+
+    // Cycle 1 prediction and score remain preserved
+    const myPreds = await request(app)
+      .get(`/api/matches/${TEST_MATCH_ID}/predictions`)
+      .set('Authorization', `Bearer ${fan1Token}`);
+    assert.equal(myPreds.status, 200);
+    const cycle1Over0 = myPreds.body.predictions.find((p) => p.cycle === 1 && p.over === 0);
+    assert.ok(cycle1Over0);
+    assert.equal(cycle1Over0.status, 'SCORED');
+    assert.equal(cycle1Over0.pointsAwarded, 10);
+
+    // Record a Cycle 2 Over 4 (over: 3) delivery -> locks Over 4 for other fans in Cycle 2
+    await prisma.ball.create({
+      data: {
+        matchId: TEST_MATCH_ID,
+        cycle: 2,
+        innings: 1,
+        sequenceNumber: 901,
+        over: 3,
+        ballInOver: 1,
+        batter: 'R. Sharma',
+        bowler: 'M. Starc',
+        runs: 1,
+        extras: 0,
+        extraType: 'NONE',
+        isWicket: false,
+        isLegal: true,
+      },
+    });
+
+    const lockedCycle2 = await request(app)
+      .post(`/api/matches/${TEST_MATCH_ID}/predictions`)
+      .set('Authorization', `Bearer ${fan2Token}`)
+      .send({ innings: 1, over: 3, bucket: '6-10' });
+    assert.equal(lockedCycle2.status, 409);
+  });
 });

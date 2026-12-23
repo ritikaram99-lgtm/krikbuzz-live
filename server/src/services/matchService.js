@@ -111,6 +111,7 @@ export async function recordDelivery(matchId, deliveryInput, nextPlayers = {}) {
 
     const nextSequence = match.lastSequence + 1;
     const startNewInnings = Boolean(nextPlayers.startNewInnings);
+    const targetCycle = nextPlayers.cycle ?? match.cycle ?? 1;
     const baseScore = startNewInnings
       ? { totalRuns: 0, wickets: 0, legalBalls: 0, extras: 0 }
       : {
@@ -125,6 +126,7 @@ export async function recordDelivery(matchId, deliveryInput, nextPlayers = {}) {
     const ball = await tx.ball.create({
       data: {
         matchId,
+        cycle: targetCycle,
         innings: deliveryInput.innings ?? match.currentInnings,
         sequenceNumber: nextSequence,
         over: scoreUpdate.over,
@@ -149,6 +151,7 @@ export async function recordDelivery(matchId, deliveryInput, nextPlayers = {}) {
         legalBalls: scoreUpdate.legalBalls,
         extras: scoreUpdate.extras,
         lastSequence: nextSequence,
+        cycle: targetCycle,
         currentInnings: nextPlayers.currentInnings ?? deliveryInput.innings ?? match.currentInnings,
         striker: nextPlayers.striker ?? match.striker,
         nonStriker: nextPlayers.nonStriker ?? match.nonStriker,
@@ -163,6 +166,7 @@ export async function recordDelivery(matchId, deliveryInput, nextPlayers = {}) {
     if (overCompleted || inningsEnded) {
       await scoreOverPredictions(tx, {
         matchId,
+        cycle: targetCycle,
         innings: ball.innings,
         over: ball.over,
         inningsEnded,

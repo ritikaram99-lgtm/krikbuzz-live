@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import MatchCentrePage from './pages/MatchCentrePage.jsx';
 import PredictionsPage from './pages/PredictionsPage.jsx';
 import LeaderboardPage from './pages/LeaderboardPage.jsx';
+import FanArenaPage from './pages/FanArenaPage.jsx';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('match-centre');
@@ -29,6 +30,13 @@ export default function App() {
         )}
 
         {activeTab === 'leaderboard' && <LeaderboardPage />}
+
+        {activeTab === 'fan-arena' && (
+          <FanArenaPage
+            preferredMatchId={selectedMatchId}
+            onMatchSelected={setSelectedMatchId}
+          />
+        )}
       </AppLayout>
     </AuthProvider>
   );

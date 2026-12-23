@@ -6,6 +6,7 @@ import {
   formatOvers,
   reconstructScoreboard,
 } from '../../src/services/scoringService.js';
+import { buildNextDelivery } from '../../src/services/simulatorService.js';
 
 describe('Cricket scoring engine (unit)', () => {
   it('formats overs strictly from legal balls, not raw sequence numbers', () => {
@@ -90,5 +91,30 @@ describe('Cricket scoring engine (unit)', () => {
       overs: '0.3',
       runRate: 22,
     });
+  });
+
+  it('increments match cycle when simulator loops from innings 2 back to innings 1', () => {
+    const endOfInnings1 = buildNextDelivery({
+      cycle: 1,
+      currentInnings: 1,
+      wickets: 10,
+      legalBalls: 40,
+      totalOvers: 20,
+      lastSequence: 45,
+    });
+    assert.equal(endOfInnings1.nextPlayers.currentInnings, 2);
+    assert.equal(endOfInnings1.nextPlayers.cycle, 1);
+
+    const endOfInnings2 = buildNextDelivery({
+      cycle: 1,
+      currentInnings: 2,
+      wickets: 3,
+      legalBalls: 120,
+      totalOvers: 20,
+      lastSequence: 170,
+    });
+    assert.equal(endOfInnings2.nextPlayers.currentInnings, 1);
+    assert.equal(endOfInnings2.nextPlayers.cycle, 2);
+    assert.equal(endOfInnings2.nextPlayers.startNewInnings, true);
   });
 });

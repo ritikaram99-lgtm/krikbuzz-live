@@ -105,6 +105,7 @@ export function formatMatchScoreboard(match) {
     status: match.status,
     totalOvers: match.totalOvers,
     scoreboard: {
+      cycle: match.cycle ?? 1,
       innings: match.currentInnings,
       totalRuns: match.totalRuns,
       wickets: match.wickets,

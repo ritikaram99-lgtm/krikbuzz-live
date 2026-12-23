@@ -15,7 +15,7 @@ function buildWsUrl(matchId, since) {
 /**
  * Subscribe to /ws?matchId=<id>&since=<seq> with automatic sequence-preserving reconnect.
  */
-export function useMatchSocket({ matchId, enabled, lastSeqRef, onBall, onReconnected }) {
+export function useMatchSocket({ matchId, enabled, lastSeqRef, onBall, onChat, onReconnected }) {
   const [connectionState, setConnectionState] = useState('disconnected');
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
 
@@ -23,9 +23,11 @@ export function useMatchSocket({ matchId, enabled, lastSeqRef, onBall, onReconne
   const reconnectTimerRef = useRef(null);
   const hasConnectedOnceRef = useRef(false);
   const onBallRef = useRef(onBall);
+  const onChatRef = useRef(onChat);
   const onReconnectedRef = useRef(onReconnected);
 
   onBallRef.current = onBall;
+  onChatRef.current = onChat;
   onReconnectedRef.current = onReconnected;
 
   const cleanup = useCallback(() => {
@@ -75,6 +77,10 @@ export function useMatchSocket({ matchId, enabled, lastSeqRef, onBall, onReconne
           }
           if (typeof onBallRef.current === 'function') {
             onBallRef.current(payload.ball);
+          }
+        } else if (payload?.type === 'chat' && payload.message) {
+          if (typeof onChatRef.current === 'function') {
+            onChatRef.current(payload.message);
           }
         }
       } catch {

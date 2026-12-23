@@ -1,14 +1,37 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import AuthPanel from '../components/AuthPanel.jsx';
+import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { fetchMatchById, fetchMatches } from '../services/matchApi.js';
+import { useMatchSocket } from '../hooks/useMatchSocket.js';
+import { fetchBallsSince, fetchMatchById, fetchMatches } from '../services/matchApi.js';
 import { fetchMatchPredictions, submitPrediction } from '../services/predictionApi.js';
+import { formatOvers } from '../utils/cricketFormatters.js';
 
 const BUCKETS = [
   { value: '0-5', label: '0–5 Runs', hint: 'Tight / wicket over' },
   { value: '6-10', label: '6–10 Runs', hint: 'Steady scoring' },
   { value: '11+', label: '11+ Runs', hint: 'Big boundary over' },
 ];
+
+function overKey(cycle, innings, over) {
+  return `${cycle ?? 1}:${innings}:${over}`;
+}
+
+function isOverLocked({ board, totalOvers, cycle, innings, over, startedOvers }) {
+  const activeCycle = board?.cycle ?? 1;
+  const activeInnings = board?.innings ?? 1;
+
+  if (cycle < activeCycle) return true;
+  if (innings < activeInnings) return true;
+
+  if (innings === activeInnings) {
+    const currentOver = Math.floor((board?.legalBalls || 0) / 6);
+    if (over < currentOver) return true;
+    if (board?.wickets >= 10 || board?.legalBalls >= totalOvers * 6) return true;
+  }
+
+  return startedOvers.has(overKey(cycle, innings, over));
+}
 
 export default function PredictionsPage({ preferredMatchId = null, onMatchSelected }) {
   const { isAuthenticated, token, user, handleAuthError } = useAuth();
@@ -23,12 +46,38 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
   const [predsLoading, setPredsLoading] = useState(false);
   const [predsError, setPredsError] = useState('');
 
+  const [startedOvers, setStartedOvers] = useState(() => new Set());
   const [innings, setInnings] = useState(1);
   const [over, setOver] = useState(1);
   const [bucket, setBucket] = useState('6-10');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitSuccess, setSubmitSuccess] = useState('');
+
+  const lastSeqRef = useRef(0);
+  const seenSeqsRef = useRef(new Set());
+
+  const loadPredictions = useCallback(async (matchIdToLoad) => {
+    const targetId = matchIdToLoad || selectedMatchId;
+    if (!isAuthenticated || !token || !targetId) {
+      setPredictions([]);
+      return;
+    }
+
+    setPredsLoading(true);
+    setPredsError('');
+
+    try {
+      const data = await fetchMatchPredictions(targetId, token);
+      setPredictions(data.predictions || []);
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        setPredsError(err?.message || 'Failed to load your predictions');
+      }
+    } finally {
+      setPredsLoading(false);
+    }
+  }, [handleAuthError, isAuthenticated, selectedMatchId, token]);
 
   const loadMatchContext = useCallback(
     async (requestedId = null) => {
@@ -54,14 +103,33 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
         if (typeof onMatchSelected === 'function') onMatchSelected(target.id);
 
         const details = await fetchMatchById(target.id);
+        const board = details.scoreboard;
+        const lastSeq = board?.lastSequence || 0;
+        lastSeqRef.current = lastSeq;
+
+        // Inspect recent deliveries so an over whose 1st ball was a WIDE is marked started
+        const recentSince = Math.max(0, lastSeq - 20);
+        const recentRes = await fetchBallsSince(target.id, recentSince, 25);
+        const started = new Set();
+        const seen = new Set();
+        for (const b of recentRes.balls || []) {
+          seen.add(b.sequenceNumber);
+          started.add(overKey(b.cycle ?? board?.cycle ?? 1, b.innings, b.over));
+        }
+        seenSeqsRef.current = seen;
+        setStartedOvers(started);
         setMatch(details);
 
-        const board = details.scoreboard;
         if (board) {
           setInnings(board.innings);
           const currentOver = Math.floor((board.legalBalls || 0) / 6);
-          const suggestedOver = Math.min(currentOver + 1, Math.max(0, details.totalOvers - 1));
-          setOver(suggestedOver);
+          const total = details.totalOvers || 20;
+          const nextOpen = Array.from({ length: total }, (_, idx) => idx).find(
+            (idx) =>
+              idx >= currentOver &&
+              !started.has(overKey(board.cycle ?? 1, board.innings, idx))
+          );
+          setOver(nextOpen !== undefined ? nextOpen : Math.min(currentOver + 1, total - 1));
         }
       } catch (err) {
         setMatchError(err?.message || 'Failed to load match context');
@@ -72,34 +140,132 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
     [onMatchSelected]
   );
 
-  const loadPredictions = useCallback(async () => {
-    if (!isAuthenticated || !token || !selectedMatchId) {
-      setPredictions([]);
-      return;
-    }
-
-    setPredsLoading(true);
-    setPredsError('');
-
-    try {
-      const data = await fetchMatchPredictions(selectedMatchId, token);
-      setPredictions(data.predictions || []);
-    } catch (err) {
-      if (!handleAuthError(err)) {
-        setPredsError(err?.message || 'Failed to load your predictions');
-      }
-    } finally {
-      setPredsLoading(false);
-    }
-  }, [handleAuthError, isAuthenticated, selectedMatchId, token]);
-
   useEffect(() => {
     loadMatchContext(preferredMatchId);
   }, [loadMatchContext, preferredMatchId]);
 
   useEffect(() => {
-    loadPredictions();
-  }, [loadPredictions]);
+    if (selectedMatchId && isAuthenticated) {
+      loadPredictions(selectedMatchId);
+    } else {
+      setPredictions([]);
+    }
+  }, [isAuthenticated, loadPredictions, selectedMatchId]);
+
+  const handleIncomingBall = useCallback(
+    (ball) => {
+      if (!ball || typeof ball.sequenceNumber !== 'number') return;
+      if (seenSeqsRef.current.has(ball.sequenceNumber)) return;
+      seenSeqsRef.current.add(ball.sequenceNumber);
+
+      if (ball.sequenceNumber > lastSeqRef.current) {
+        lastSeqRef.current = ball.sequenceNumber;
+      }
+
+      const ballCycle = ball.cycle ?? 1;
+      setStartedOvers((prev) => {
+        const key = overKey(ballCycle, ball.innings, ball.over);
+        if (prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.add(key);
+        return next;
+      });
+
+      setMatch((prevMatch) => {
+        if (!prevMatch || prevMatch.id !== ball.matchId) return prevMatch;
+        const prevBoard = prevMatch.scoreboard;
+        if (ball.sequenceNumber <= prevBoard.lastSequence) return prevMatch;
+
+        const inningsOrCycleChanged =
+          ball.innings !== prevBoard.innings || ballCycle !== (prevBoard.cycle ?? 1);
+
+        const baseRuns = inningsOrCycleChanged ? 0 : prevBoard.totalRuns;
+        const baseWickets = inningsOrCycleChanged ? 0 : prevBoard.wickets;
+        const baseLegal = inningsOrCycleChanged ? 0 : prevBoard.legalBalls;
+        const baseExtras = inningsOrCycleChanged ? 0 : prevBoard.extras;
+
+        const nextRuns = baseRuns + (ball.runs || 0) + (ball.extras || 0);
+        const nextWickets = baseWickets + (ball.isWicket ? 1 : 0);
+        const nextLegal = baseLegal + (ball.isLegal ? 1 : 0);
+        const nextExtras = baseExtras + (ball.extras || 0);
+
+        if (inningsOrCycleChanged) {
+          setInnings(ball.innings);
+        }
+
+        // Refresh predictions when an over completes or innings changes so scores appear live
+        if ((ball.isLegal && nextLegal % 6 === 0) || inningsOrCycleChanged) {
+          loadPredictions(ball.matchId);
+        }
+
+        return {
+          ...prevMatch,
+          scoreboard: {
+            ...prevBoard,
+            cycle: ballCycle,
+            innings: ball.innings,
+            totalRuns: nextRuns,
+            wickets: nextWickets,
+            legalBalls: nextLegal,
+            overs: formatOvers(nextLegal),
+            extras: nextExtras,
+            lastSequence: ball.sequenceNumber,
+          },
+        };
+      });
+    },
+    [loadPredictions]
+  );
+
+  const handleReconnected = useCallback(() => {
+    if (!selectedMatchId) return;
+    loadMatchContext(selectedMatchId);
+    if (isAuthenticated) {
+      loadPredictions(selectedMatchId);
+    }
+  }, [isAuthenticated, loadMatchContext, loadPredictions, selectedMatchId]);
+
+  const { connectionState, reconnectAttempt, reconnectNow } = useMatchSocket({
+    matchId: selectedMatchId,
+    enabled: Boolean(selectedMatchId) && !matchLoading && !matchError,
+    lastSeqRef,
+    onBall: handleIncomingBall,
+    onReconnected: handleReconnected,
+  });
+
+  // Automatically advance selected over if the current selection becomes locked by a live ball
+  useEffect(() => {
+    if (!match?.scoreboard) return;
+    const board = match.scoreboard;
+    const total = match.totalOvers || 20;
+    const activeCycle = board.cycle ?? 1;
+
+    if (
+      isOverLocked({
+        board,
+        totalOvers: total,
+        cycle: activeCycle,
+        innings,
+        over,
+        startedOvers,
+      })
+    ) {
+      const nextOpen = Array.from({ length: total }, (_, idx) => idx).find(
+        (idx) =>
+          !isOverLocked({
+            board,
+            totalOvers: total,
+            cycle: activeCycle,
+            innings,
+            over: idx,
+            startedOvers,
+          })
+      );
+      if (nextOpen !== undefined && nextOpen !== over) {
+        setOver(nextOpen);
+      }
+    }
+  }, [innings, match, over, startedOvers]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -122,10 +288,13 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
       setSubmitSuccess(
         `Prediction locked for Innings ${res.prediction.innings}, Over ${res.prediction.over + 1} (${res.prediction.bucket}).`
       );
-      await Promise.all([loadPredictions(), loadMatchContext(selectedMatchId)]);
+      await loadPredictions(selectedMatchId);
     } catch (err) {
       if (!handleAuthError(err)) {
         setSubmitError(err?.message || 'Failed to submit prediction');
+        if (err?.status === 409) {
+          loadMatchContext(selectedMatchId);
+        }
       }
     } finally {
       setSubmitting(false);
@@ -171,9 +340,17 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
   }
 
   const board = match.scoreboard;
-  const currentOverIndex = Math.floor((board?.legalBalls || 0) / 6);
+  const activeCycle = board?.cycle ?? 1;
   const totalOvers = match.totalOvers || 20;
   const overOptions = Array.from({ length: totalOvers }, (_, idx) => idx);
+  const selectedOverLocked = isOverLocked({
+    board,
+    totalOvers,
+    cycle: activeCycle,
+    innings,
+    over,
+    startedOvers,
+  });
 
   return (
     <div className="space-y-6">
@@ -213,16 +390,11 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
               ))}
             </select>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              loadMatchContext(selectedMatchId);
-              loadPredictions();
-            }}
-            className="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition-colors focus-visible:outline-2 focus-visible:outline-emerald-400"
-          >
-            Refresh
-          </button>
+          <ConnectionStatus
+            connectionState={connectionState}
+            reconnectAttempt={reconnectAttempt}
+            onReconnect={reconnectNow}
+          />
         </div>
       </section>
 
@@ -261,7 +433,9 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
                       onChange={(e) => setInnings(Number(e.target.value))}
                       className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white focus:border-emerald-400 focus:outline-none"
                     >
-                      <option value={1}>Innings 1</option>
+                      <option value={1} disabled={(board?.innings ?? 1) > 1}>
+                        Innings 1 {(board?.innings ?? 1) > 1 ? '(Done)' : ''}
+                      </option>
                       <option value={2}>Innings 2</option>
                     </select>
                   </div>
@@ -277,12 +451,17 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
                       className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white focus:border-emerald-400 focus:outline-none"
                     >
                       {overOptions.map((idx) => {
-                        const isPastOrCurrent =
-                          innings < (board?.innings ?? 1) ||
-                          (innings === (board?.innings ?? 1) && idx <= currentOverIndex);
+                        const locked = isOverLocked({
+                          board,
+                          totalOvers,
+                          cycle: activeCycle,
+                          innings,
+                          over: idx,
+                          startedOvers,
+                        });
                         return (
-                          <option key={idx} value={idx}>
-                            Over {idx + 1} {isPastOrCurrent ? '(Started/Done)' : '(Upcoming)'}
+                          <option key={idx} value={idx} disabled={locked}>
+                            Over {idx + 1} {locked ? '(Started/Done)' : '(Upcoming)'}
                           </option>
                         );
                       })}
@@ -336,10 +515,14 @@ export default function PredictionsPage({ preferredMatchId = null, onMatchSelect
 
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || selectedOverLocked}
                   className="w-full rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
                 >
-                  {submitting ? 'Submitting...' : 'Lock Prediction'}
+                  {submitting
+                    ? 'Submitting...'
+                    : selectedOverLocked
+                      ? 'Over Already Started'
+                      : 'Lock Prediction'}
                 </button>
               </form>
             )}

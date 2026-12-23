@@ -6,6 +6,30 @@ import { calculateRunRate, formatOvers } from './scoringService.js';
 
 const MIN_QUESTION_LENGTH = 3;
 const MAX_QUESTION_LENGTH = 300;
+const RULE_CACHE_MAX_ENTRIES = 100;
+const RULE_CACHE_TTL_MS = 60 * 60 * 1000;
+const ruleAnswerCache = new Map();
+
+function normalizeRuleCacheKey(question) {
+  return question
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isLiveMatchReference(question) {
+  return /\b(score|wickets?|run\s*rate|crr|over|overs|last\s*over|recent|top|best|performing|batter|batsman|bowler|struggling|match|india|australia|striker|innings|extras|today|now|current)\b/i.test(
+    question
+  );
+}
+
+/**
+ * Clear cached general cricket-rule answers (for tests).
+ */
+export function resetAskRuleCache() {
+  ruleAnswerCache.clear();
+}
 
 /**
  * Aggregate persisted Match and Ball rows into a factual match context.
@@ -106,32 +130,107 @@ export async function buildMatchContext(matchId) {
 }
 
 /**
- * Deterministic match-grounded Q&A fallback when Gemini is unavailable.
+ * Deterministic cricket rules + match-grounded Q&A fallback when Gemini is unavailable.
+ * Returns { category, answer }.
  */
 export function buildDeterministicAnswer(question, ctx) {
   const q = question.toLowerCase();
 
-  if (ctx.recentBallsCount === 0) {
-    return `No deliveries have been bowled yet in Innings ${ctx.innings}. ${ctx.battingTeam} is at ${ctx.totalRuns}/${ctx.wickets} (${ctx.overs} overs).`;
+  // 1. General Cricket Knowledge (Rules, Laws & Terminology)
+  if (/\b(no[\s-]?ball)\b/.test(q)) {
+    return {
+      category: 'Cricket Knowledge',
+      answer:
+        'A no-ball is an illegal delivery—most commonly when the bowler oversteps the popping crease with their front foot or bowls above waist height on the full. It awards +1 extra run to the batting side, requires the ball to be re-bowled, and in limited-overs cricket triggers a Free Hit on the next delivery.',
+    };
   }
 
+  if (/\b(free\s*hit)\b/.test(q)) {
+    return {
+      category: 'Cricket Knowledge',
+      answer:
+        'A Free Hit follows a no-ball in limited-overs cricket (T20/ODI). On the Free Hit delivery, the batter cannot be dismissed bowled, caught, LBW, or stumped—only run out, hit the ball twice, or obstructing the field still apply.',
+    };
+  }
+
+  if (/\b(power\s*play)\b/.test(q)) {
+    return {
+      category: 'Cricket Knowledge',
+      answer:
+        'In T20 cricket, the first 6 overs (36 legal balls) form the mandatory Powerplay. Only 2 fielders are permitted outside the 30-yard inner circle, encouraging aggressive strokeplay and boundary scoring.',
+    };
+  }
+
+  if (/\b(lbw|leg\s*before\s*wicket)\b/.test(q)) {
+    return {
+      category: 'Cricket Knowledge',
+      answer:
+        'LBW (Leg Before Wicket) occurs when a legal delivery hits the batter’s body (usually pads) without first hitting the bat, and the umpire judges that the ball pitched in line or outside off stump, struck in line (or outside off if no shot offered), and would have gone on to hit the stumps.',
+    };
+  }
+
+  if (/\b(required\s*run\s*rate|rrr)\b/.test(q)) {
+    return {
+      category: 'Cricket Knowledge',
+      answer:
+        'Run Rate (CRR) is the average runs scored per over so far (total runs / overs bowled). Required Run Rate (RRR) applies during a chase and measures the runs per over needed from the remaining deliveries (runs required / overs remaining).',
+    };
+  }
+
+  // 2. Live Match Context Required Below
+  if (ctx.recentBallsCount === 0) {
+    return {
+      category: 'Live Match Data',
+      answer: `No deliveries have been bowled yet in Innings ${ctx.innings}. ${ctx.battingTeam} is at ${ctx.totalRuns}/${ctx.wickets} (${ctx.overs} overs).`,
+    };
+  }
+
+  // 3. Match Analysis
+  if (/\b(struggling|pressure|tactic|strategy|analysis|situation|momentum)\b/.test(q)) {
+    const runRateDesc =
+      ctx.runRate >= 8.5
+        ? 'scoring briskly'
+        : ctx.runRate >= 6.5
+          ? 'scoring at a steady pace'
+          : 'scoring below typical T20 par';
+    const wicketPressure =
+      ctx.wickets >= 5
+        ? `losing ${ctx.wickets} wickets has put heavy pressure on the lower order`
+        : `${ctx.wickets} wicket${ctx.wickets === 1 ? '' : 's'} down leaves batting depth intact`;
+
+    return {
+      category: 'Match Analysis',
+      answer: `Match facts: ${ctx.battingTeam} is ${ctx.totalRuns}/${ctx.wickets} in ${ctx.overs} overs (CRR ${ctx.runRate.toFixed(2)}). Tactical view: They are ${runRateDesc}, and ${wicketPressure}.`,
+    };
+  }
+
+  // 4. Live Match Data Queries
   if (/\b(run\s*rate|crr|scoring\s*rate)\b/.test(q)) {
-    return `${ctx.battingTeam}'s current run rate is ${ctx.runRate.toFixed(2)} runs per over (${ctx.totalRuns}/${ctx.wickets} in ${ctx.overs} overs).`;
+    return {
+      category: 'Live Match Data',
+      answer: `${ctx.battingTeam}'s current run rate is ${ctx.runRate.toFixed(2)} runs per over (${ctx.totalRuns}/${ctx.wickets} in ${ctx.overs} overs).`,
+    };
   }
 
   if (/\b(wicket|wickets|out|dismissed)\b/.test(q)) {
     const outBatters = ctx.batters.filter((b) => b.out).map((b) => b.name);
     const outSummary = outBatters.length > 0 ? ` Dismissed: ${outBatters.join(', ')}.` : '';
-    return `${ctx.wickets} wicket${ctx.wickets === 1 ? ' has' : 's have'} fallen in Innings ${ctx.innings} (${ctx.battingTeam} ${ctx.totalRuns}/${ctx.wickets} in ${ctx.overs} overs).${outSummary}`;
+    return {
+      category: 'Live Match Data',
+      answer: `${ctx.wickets} wicket${ctx.wickets === 1 ? ' has' : 's have'} fallen in Innings ${ctx.innings} (${ctx.battingTeam} ${ctx.totalRuns}/${ctx.wickets} in ${ctx.overs} overs).${outSummary}`,
+    };
   }
 
   if (/\b(last\s*over|recent|previous\s*over|latest)\b/.test(q)) {
     const overRuns = ctx.lastOverBalls.reduce((sum, b) => sum + b.runs + b.extras, 0);
     const overWickets = ctx.lastOverBalls.filter((b) => b.isWicket).length;
-    return `In Over ${ctx.lastOverNumber}, ${overRuns} run${overRuns === 1 ? '' : 's'} were scored with ${overWickets} wicket${overWickets === 1 ? '' : 's'} across ${ctx.lastOverBalls.length} deliveries.`;
+    return {
+      category: 'Live Match Data',
+      answer: `In Over ${ctx.lastOverNumber}, ${overRuns} run${overRuns === 1 ? '' : 's'} were scored with ${overWickets} wicket${overWickets === 1 ? '' : 's'} across ${ctx.lastOverBalls.length} deliveries.`,
+    };
   }
 
-  if (/\b(best|performing|top|batter|batsman|bowler|star|leading)\b/.test(q)) {
+  if (/\b(best|performing|top|batter|batsman|bowler|star|leading|scorer)\b/.test(q)) {
     const topBatter = ctx.batters[0];
     const topBowler = ctx.bowlers[0];
     const parts = [];
@@ -143,18 +242,65 @@ export function buildDeterministicAnswer(question, ctx) {
         `Top bowler: ${topBowler.name} (${topBowler.wickets}/${topBowler.runsConceded} in ${topBowler.overs} ov)`
       );
     }
-    return parts.join('. ') + '.';
+    return {
+      category: 'Live Match Data',
+      answer: `${parts.join('. ')}.`,
+    };
   }
 
-  if (/\b(score|overs|innings|status|situation|batting|bowling)\b/.test(q)) {
-    return `${ctx.battingTeam} is ${ctx.totalRuns}/${ctx.wickets} in ${ctx.overs} overs (CRR ${ctx.runRate.toFixed(2)}, ${ctx.extras} extras) against ${ctx.bowlingTeam}. At the crease: ${ctx.striker || '—'} and ${ctx.nonStriker || '—'}; bowling: ${ctx.bowler || '—'}.`;
+  if (/\b(score|overs|innings|status|batting|bowling)\b/.test(q)) {
+    return {
+      category: 'Live Match Data',
+      answer: `${ctx.battingTeam} is ${ctx.totalRuns}/${ctx.wickets} in ${ctx.overs} overs (CRR ${ctx.runRate.toFixed(2)}, ${ctx.extras} extras) against ${ctx.bowlingTeam}. At the crease: ${ctx.striker || '—'} and ${ctx.nonStriker || '—'}; bowling: ${ctx.bowler || '—'}.`,
+    };
   }
 
-  return `I can only answer questions grounded in the live persisted match data (score, overs, wickets, run rate, recent deliveries, and batting/bowling figures). That specific information is not available in the current match record.`;
+  return {
+    category: 'Guardrail',
+    answer:
+      'I can answer cricket rules/strategy questions or questions grounded in the live persisted match data (score, overs, wickets, run rate, recent deliveries, and player figures). That specific information is not available in the current match record.',
+  };
+}
+
+function parseGeminiAskJson(rawText) {
+  if (typeof rawText !== 'string' || !rawText.trim()) {
+    return null;
+  }
+
+  try {
+    const cleaned = rawText
+      .trim()
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+    const parsed = JSON.parse(cleaned);
+    if (typeof parsed?.answer !== 'string' || !parsed.answer.trim()) {
+      return null;
+    }
+
+    const allowedCategories = [
+      'Live Match Data',
+      'Cricket Knowledge',
+      'Match Analysis',
+      'Guardrail',
+    ];
+    const category = allowedCategories.includes(parsed.category)
+      ? parsed.category
+      : 'Live Match Data';
+
+    return {
+      category,
+      answer: parsed.answer.trim(),
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Answer a fan's question using persisted match context + Gemini (with safe fallback).
+ * Answer a fan's question (general cricket knowledge, live match stats, or analysis)
+ * using persisted match context + Gemini (with safe deterministic fallback).
  */
 export async function askMatchQuestion({
   matchId,
@@ -174,39 +320,64 @@ export async function askMatchQuestion({
     );
   }
 
-  // Verify match exists before consuming rate-limit budget
   const context = await buildMatchContext(matchId);
   checkAskRateLimit(userId, matchId);
 
   let answer = null;
+  let category = 'Live Match Data';
   let source = 'fallback';
 
-  if (hasGeminiConfigured()) {
+  const ruleKey = !isLiveMatchReference(trimmed) ? normalizeRuleCacheKey(trimmed) : null;
+  const cachedRule = ruleKey ? ruleAnswerCache.get(ruleKey) : null;
+  if (cachedRule && Date.now() - cachedRule.cachedAt < RULE_CACHE_TTL_MS) {
+    answer = cachedRule.answer;
+    category = cachedRule.category;
+    source = 'gemini';
+  } else if (hasGeminiConfigured()) {
     const prompt = [
-      'You are an accurate cricket match assistant for Krikbuzz Live.',
-      'Answer the fan question using ONLY the structured match JSON below.',
-      'Do NOT invent scores, wickets, player names, or statistics.',
-      'If the question asks for information not present in the JSON, clearly state that it is not available in the live match data.',
-      'Keep the answer concise (1-3 sentences).',
+      'You are Krikbuzz AI, a cricket companion for Krikbuzz Live.',
+      'You handle three types of questions:',
+      '1. "Cricket Knowledge": General cricket rules, laws, terminology, and strategy (e.g. no-ball, free hit, powerplay, LBW, run rate vs required run rate). Answer accurately even though rules are not in the match database.',
+      '2. "Live Match Data": Questions about the current match score, overs, wickets, run rate, recent deliveries, or player stats. Answer ONLY using the structured MatchData JSON below. NEVER invent scores, wickets, players, or events.',
+      '3. "Match Analysis": Tactical analysis combining exact MatchData facts with cricket reasoning. Clearly distinguish match facts from tactical interpretation.',
+      '4. "Guardrail": If the question is completely unrelated to cricket or asks for unavailable future/external trivia (e.g. weather, future tournament winners), politely state that it is not available.',
+      'Respond ONLY with raw JSON: {"category": "Live Match Data"|"Cricket Knowledge"|"Match Analysis"|"Guardrail", "answer": string}.',
       `MatchData: ${JSON.stringify(context)}`,
       `Question: ${JSON.stringify(trimmed)}`,
     ].join('\n');
 
     const aiResponse = await callGemini({
       prompt,
-      responseMimeType: 'text/plain',
+      responseMimeType: 'application/json',
       temperature: 0.2,
       fetchImpl,
+      context: 'ask-match',
     });
 
-    if (aiResponse) {
-      answer = aiResponse;
+    const parsed = parseGeminiAskJson(aiResponse);
+    if (parsed) {
+      answer = parsed.answer;
+      category = parsed.category;
       source = 'gemini';
+
+      if (ruleKey && parsed.category === 'Cricket Knowledge') {
+        if (ruleAnswerCache.size >= RULE_CACHE_MAX_ENTRIES) {
+          const oldestKey = ruleAnswerCache.keys().next().value;
+          ruleAnswerCache.delete(oldestKey);
+        }
+        ruleAnswerCache.set(ruleKey, {
+          category: parsed.category,
+          answer: parsed.answer,
+          cachedAt: Date.now(),
+        });
+      }
     }
   }
 
   if (!answer) {
-    answer = buildDeterministicAnswer(trimmed, context);
+    const fallback = buildDeterministicAnswer(trimmed, context);
+    answer = fallback.answer;
+    category = fallback.category;
     source = 'fallback';
   }
 
@@ -214,6 +385,7 @@ export async function askMatchQuestion({
     matchId,
     question: trimmed,
     answer,
+    category,
     source,
     contextSummary: {
       innings: context.innings,

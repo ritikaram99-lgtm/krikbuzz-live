@@ -126,6 +126,68 @@
       100% { transform: scale(2.1); opacity: 0; }
     }
 
+    /* Floating AI Cricket Companion Animations */
+    @keyframes aiBallFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(6deg); }
+    }
+
+    @keyframes aiGlowPulse {
+      0%, 100% { box-shadow: 0 10px 26px -4px rgba(239, 68, 68, 0.45), 0 0 0 4px rgba(184, 241, 53, 0.35); }
+      50% { box-shadow: 0 14px 32px -2px rgba(91, 61, 245, 0.5), 0 0 0 7px rgba(184, 241, 53, 0.55); }
+    }
+
+    @keyframes aiDrawerOpen {
+      0% { opacity: 0; transform: translateY(22px) scale(0.94); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes cricketTypingBounce {
+      0%, 80%, 100% { transform: translateY(0) rotate(0deg) scale(0.85); }
+      40% { transform: translateY(-7px) rotate(180deg) scale(1.1); }
+    }
+
+    @keyframes cursorBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Premium Broadcast Timeline Animations */
+    @keyframes timelineSlideArrive {
+      0% {
+        opacity: 0;
+        transform: translateY(-16px) scale(0.95);
+      }
+      65% {
+        opacity: 1;
+        transform: translateY(3px) scale(1.015);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes boundarySweep {
+      0% { transform: translateX(-120%) skewX(-18deg); }
+      100% { transform: translateX(240%) skewX(-18deg); }
+    }
+
+    @keyframes wicketPulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+
+    @keyframes trajectoryArc {
+      0% { stroke-dashoffset: 120; opacity: 0.3; }
+      100% { stroke-dashoffset: 0; opacity: 1; }
+    }
+
+    .animate-trajectory-arc {
+      stroke-dasharray: 120;
+      animation: trajectoryArc 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
     .animate-score-burst {
       animation: scoreBurstFloat 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
@@ -141,11 +203,44 @@
     .animate-chip-in {
       animation: chipPopIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
+    .animate-timeline-arrive {
+      animation: timelineSlideArrive 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .animate-wicket-glow {
+      animation: wicketPulseGlow 1.5s ease-in-out 2;
+    }
+    .boundary-shimmer::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+      animation: boundarySweep 1.15s ease-out forwards;
+      pointer-events: none;
+    }
     .animate-float-slow {
       animation: floatSlow 5.5s ease-in-out infinite;
     }
     .animate-pulse-ring {
       animation: pulseRing 1.6s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+    .animate-ai-fab {
+      animation: aiBallFloat 3.4s ease-in-out infinite, aiGlowPulse 3s ease-in-out infinite;
+    }
+    .animate-ai-drawer {
+      animation: aiDrawerOpen 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .typing-cricket-dot {
+      animation: cricketTypingBounce 1.15s infinite ease-in-out;
+    }
+    .stream-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 14px;
+      background-color: #5B3DF5;
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: cursorBlink 0.7s infinite;
     }
 
     /* Confetti particles */
@@ -365,11 +460,11 @@
         </button>
       </div>
 
-      <!-- 12-Column Responsive Split Grid (Left 7 cols: Scoreboard + Ask AI | Right 5 cols: Ball-by-Ball Feed) -->
+      <!-- 12-Column Responsive Split Grid (Left 6 cols: Scoreboard + Recent Deliveries + AI Innings Summary | Right 6 cols: Premium Live Cricket Timeline) -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
 
-        <!-- LEFT COLUMN: HERO SCOREBOARD + RECENT DELIVERIES + ASK THE MATCH -->
-        <div class="lg:col-span-7 space-y-5">
+        <!-- LEFT COLUMN: HERO SCOREBOARD + RECENT DELIVERIES + AI INNINGS SUMMARY -->
+        <div class="lg:col-span-6 space-y-5">
 
           <!-- HERO LIVE SCOREBOARD CARD (With Google-Style +1 / +4 / +6 Floating Ball Burst!) -->
           <div id="hero-scoreboard-card" class="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#5B3DF5] via-[#6C4DF6] to-[#4338CA] text-white p-5 sm:p-7 shadow-bubbly border-2 border-indigo-400/40">
@@ -496,73 +591,70 @@
             </div>
           </div>
 
-          <!-- "ASK THE MATCH" AI ASSISTANT CARD (M6 Grounded Q&A + Voice Button) -->
-          <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-indigo-100 shadow-card">
-            <div class="flex items-center justify-between gap-2 mb-3">
+          <!-- AI INNINGS SUMMARY CARD (G2 Grounded 3-Highlight Broadcast Pulse — Single AI Chat remains the floating Krikbuzz AI companion) -->
+          <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-indigo-100/90 shadow-card space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-brand-indigo to-purple-600 text-white flex items-center justify-center text-base shadow-sm">
-                  🤖
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand-indigo via-brand-violet to-indigo-700 text-brand-lime flex items-center justify-center text-lg shadow-sm border border-indigo-300/40 shrink-0">
+                  ✨
                 </div>
                 <div>
-                  <h2 class="font-display font-bold text-base text-slate-900">Ask the Match <span class="text-[11px] font-sans font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-brand-indigo ml-1">Grounded AI</span></h2>
-                  <p class="text-xs text-slate-500">Answers strictly from live stored match data—zero hallucinated stats.</p>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="font-display font-bold text-base sm:text-lg text-slate-900">AI Innings Summary</h2>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold uppercase tracking-wider">Live Grounded</span>
+                  </div>
+                  <p class="text-xs text-slate-500">3 key momentum highlights distilled from live match deliveries</p>
                 </div>
               </div>
-              <button onclick="triggerVoiceAsk()" title="Voice Ask the Match" class="btn-tactile px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
-                <span>🎙️</span> <span class="hidden sm:inline">Voice</span>
+              <button onclick="openKrikbuzzAI()" class="btn-tactile shrink-0 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-brand-indigo border border-indigo-200/80 text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer">
+                <span>🏏</span> <span class="hidden sm:inline">Deep Dive</span>
               </button>
             </div>
 
-            <!-- Quick Suggestion Chips -->
-            <div class="flex flex-wrap gap-1.5 mb-3">
-              <button onclick="askMatchPreset('Who is the top scorer?')" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-brand-indigo text-slate-700 text-xs font-bold transition cursor-pointer">
-                🏏 Who is the top scorer?
-              </button>
-              <button onclick="askMatchPreset('What is the current run rate?')" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-brand-indigo text-slate-700 text-xs font-bold transition cursor-pointer">
-                📈 Current run rate?
-              </button>
-              <button onclick="askMatchPreset('How many wickets fell?')" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-brand-indigo text-slate-700 text-xs font-bold transition cursor-pointer">
-                ⚡ Wickets summary?
-              </button>
-              <button onclick="askMatchPreset('Who will win the 2027 World Cup?')" class="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer">
-                🛡️ Test Guardrail
-              </button>
-            </div>
-
-            <!-- Input Form -->
-            <form onsubmit="handleAskSubmit(event)" class="flex gap-2">
-              <input id="ask-input" type="text" placeholder="Ask about runs, batters, overs, or wickets..." class="flex-1 px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 focus:border-brand-indigo focus:bg-white focus:outline-none text-sm font-medium text-slate-800" />
-              <button type="submit" class="btn-tactile px-4 py-2.5 rounded-2xl bg-brand-indigo hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
-                Ask AI
-              </button>
-            </form>
-
-            <!-- Grounded AI Response Bubble -->
-            <div id="ask-response-box" class="mt-3 p-3.5 rounded-2xl bg-indigo-50/75 border border-indigo-100 text-xs sm:text-sm text-slate-800 leading-relaxed">
-              <span class="font-extrabold text-brand-indigo">✨ Match AI:</span>
-              <span id="ask-response-text">S. Gill is the top scorer so far with <strong>68 runs off 39 balls</strong> (SR 174.3), followed by M. Siraj* on <strong>24 (11)</strong>.</span>
+            <!-- 3 Dynamic Grounded Highlights -->
+            <div id="ai-innings-highlights" class="space-y-2.5">
+              <!-- Populated dynamically from matchState -->
             </div>
           </div>
         </div>
 
-        <!-- RIGHT COLUMN: LIVE BALL-BY-BALL FEED WITH AI COMMENTARY -->
-        <div class="lg:col-span-5 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-card">
-          <div class="flex items-center justify-between gap-2 pb-3.5 mb-3.5 border-b border-slate-100">
-            <div>
-              <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
-                Ball-by-Ball Feed
-                <span class="w-2 h-2 rounded-full bg-brand-mint animate-ping"></span>
-              </h2>
-              <p class="text-xs text-slate-500">Sequenced deliveries + 1-line grounded AI commentary</p>
+        <!-- RIGHT COLUMN: PREMIUM LIVE CRICKET BROADCAST TIMELINE -->
+        <div class="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-card">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-2xl bg-indigo-50 border border-indigo-100 text-brand-indigo flex items-center justify-center text-base shrink-0">
+                📡
+              </div>
+              <div>
+                <h2 class="font-display font-bold text-lg sm:text-xl text-slate-900 flex items-center gap-2">
+                  Live Ball-by-Ball Timeline
+                  <span class="w-2 h-2 rounded-full bg-brand-mint animate-ping"></span>
+                </h2>
+                <p class="text-xs text-slate-500">Broadcast delivery stream · Over milestones & AI commentary</p>
+              </div>
             </div>
-            <span class="px-3 py-1 rounded-full bg-indigo-50 text-brand-indigo text-xs font-extrabold border border-indigo-100">
-              <span id="total-balls-pill">1834</span> balls
-            </span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                WS Live
+              </span>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">
+                CRR <span id="timeline-crr-pill">11.01</span>
+              </span>
+              <span class="px-3 py-1 rounded-full bg-indigo-50 text-brand-indigo text-xs font-extrabold border border-indigo-100">
+                #<span id="total-balls-pill">1834</span>
+              </span>
+            </div>
           </div>
 
-          <!-- Feed List Container -->
-          <div id="ball-feed-list" class="space-y-3 max-h-[640px] overflow-y-auto pr-1">
-            <!-- Populated dynamically by JS -->
+          <!-- Vertical Broadcast Timeline Container -->
+          <div class="relative">
+            <!-- Continuous Left Timeline Rail -->
+            <div class="pointer-events-none absolute left-[19px] sm:left-[21px] top-3 bottom-3 w-[3px] rounded-full bg-gradient-to-b from-brand-indigo via-indigo-200 to-slate-200" aria-hidden="true"></div>
+
+            <div id="ball-feed-list" class="space-y-3.5 max-h-[700px] overflow-y-auto pr-1">
+              <!-- Populated dynamically by JS -->
+            </div>
           </div>
         </div>
 
@@ -799,6 +891,238 @@
   </nav>
 
   <!-- ===================================================================== -->
+  <!-- SIGNATURE FEATURE: FLOATING AI CRICKET COMPANION ("KRIKBUZZ AI")      -->
+  <!-- ===================================================================== -->
+  <div id="krikbuzz-ai-root" class="z-50">
+
+    <!-- 1. Floating Stylized Cricket Ball Launcher Button (Bottom-Right) -->
+    <div id="ai-fab-wrapper" class="fixed bottom-[82px] md:bottom-6 right-4 md:right-6 flex items-center gap-2.5 group">
+      <!-- Hover Helper Pill (Desktop) -->
+      <button onclick="openKrikbuzzAI()" class="hidden md:flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md border border-indigo-200/90 shadow-bubbly text-xs font-extrabold text-slate-800 opacity-0 translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 cursor-pointer">
+        <span class="text-brand-indigo">✨</span> Ask Krikbuzz AI
+      </button>
+
+      <!-- Stylized Stitched Cricket Ball FAB -->
+      <button
+        id="ai-fab-btn"
+        onclick="openKrikbuzzAI()"
+        aria-label="Open Krikbuzz AI Cricket Companion"
+        class="animate-ai-fab relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-[#EF4444] via-[#DC2626] to-[#991B1B] border-[3px] border-white flex items-center justify-center cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 focus:outline-none focus:ring-4 focus:ring-brand-lime"
+      >
+        <!-- Glossy Specular Highlight -->
+        <span class="pointer-events-none absolute top-1.5 left-2.5 w-5 h-2.5 rounded-full bg-white/35 -rotate-25"></span>
+
+        <!-- Stitched Leather Cricket Ball Seam SVG + AI Sparkle -->
+        <svg class="w-11 h-11 sm:w-12 sm:h-12" viewBox="0 0 48 48" fill="none">
+          <path d="M13 8C20 16 20 32 13 40" stroke="#FEF2F2" stroke-width="2" stroke-dasharray="3 2.5" stroke-linecap="round"/>
+          <path d="M16.5 9C23 16.5 23 31.5 16.5 39" stroke="#FECACA" stroke-width="1.3" stroke-dasharray="2.5 2.5" stroke-linecap="round"/>
+          <path d="M35 8C28 16 28 32 35 40" stroke="#FEF2F2" stroke-width="2" stroke-dasharray="3 2.5" stroke-linecap="round"/>
+          <path d="M31.5 9C25 16.5 25 31.5 31.5 39" stroke="#FECACA" stroke-width="1.3" stroke-dasharray="2.5 2.5" stroke-linecap="round"/>
+          <!-- Golden AI Sparkle Star -->
+          <path d="M24 14L26.1 20.4L32.5 22.5L26.1 24.6L24 31L21.9 24.6L15.5 22.5L21.9 20.4L24 14Z" fill="#B8F135" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+
+        <!-- Live Match Active Indicator Dot -->
+        <span id="ai-live-badge" class="absolute -top-1 -right-1 flex items-center justify-center">
+          <span class="animate-ping absolute inline-flex h-4 w-4 rounded-full bg-brand-lime opacity-85"></span>
+          <span class="relative inline-flex items-center justify-center px-1.5 h-4 rounded-full bg-brand-indigo text-brand-lime border-2 border-white font-display font-bold text-[9px] tracking-tight shadow-xs">
+            AI
+          </span>
+        </span>
+      </button>
+    </div>
+
+    <!-- 2. Minimized Compact Floating Pill (Shown when user clicks Minimize) -->
+    <div id="ai-minimized-pill" class="hidden fixed bottom-[82px] md:bottom-6 right-4 md:right-6 z-50">
+      <div class="flex items-center gap-2.5 pl-2 pr-2.5 py-2 rounded-full bg-gradient-to-r from-brand-indigo via-brand-violet to-indigo-700 text-white border-2 border-white shadow-bubbly">
+        <button onclick="openKrikbuzzAI()" class="flex items-center gap-2 text-left cursor-pointer">
+          <span class="w-8 h-8 rounded-full bg-rose-500 border-2 border-white flex items-center justify-center text-xs shadow-xs">🏏</span>
+          <div class="leading-tight pr-1">
+            <div class="font-display font-bold text-xs flex items-center gap-1.5">
+              Krikbuzz AI
+              <span class="w-2 h-2 rounded-full bg-brand-lime animate-pulse"></span>
+            </div>
+            <div class="text-[10px] text-indigo-100 font-semibold" id="ai-mini-status">Live match synced · Tap to expand</div>
+          </div>
+        </button>
+        <button onclick="closeKrikbuzzAI()" aria-label="Close Krikbuzz AI" class="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs font-bold cursor-pointer">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. Conversational AI Chat Panel (Desktop Floating Drawer / Mobile Full Sheet) -->
+    <aside
+      id="ai-chat-panel"
+      role="dialog"
+      aria-label="Krikbuzz AI Cricket Companion"
+      class="hidden fixed inset-0 md:inset-auto md:bottom-6 md:right-6 w-full h-[100dvh] md:w-[404px] md:h-[600px] md:max-h-[calc(100vh-100px)] bg-white md:rounded-[28px] md:border-2 md:border-indigo-200/90 shadow-2xl flex flex-col overflow-hidden z-50 animate-ai-drawer"
+    >
+      <!-- Vibrant Cricket-Themed Header -->
+      <div class="relative shrink-0 px-4 py-3.5 bg-gradient-to-r from-[#5B3DF5] via-[#6C4DF6] to-[#4338CA] text-white border-b border-indigo-400/30">
+        <!-- Decorative Pitch Line Pattern -->
+        <svg class="pointer-events-none absolute right-2 top-0 h-full w-28 opacity-15" viewBox="0 0 100 70" fill="none">
+          <circle cx="75" cy="35" r="32" stroke="#B8F135" stroke-width="6"/>
+          <path d="M55 12C68 25 68 45 55 58" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="4 4"/>
+        </svg>
+
+        <div class="relative z-10 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <!-- Cricket Ball AI Avatar -->
+            <div class="relative w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-red-700 border-2 border-white shadow-md flex items-center justify-center shrink-0">
+              <svg class="w-8 h-8" viewBox="0 0 40 40" fill="none">
+                <path d="M11 7C17 14 17 26 11 33" stroke="#FEF2F2" stroke-width="1.8" stroke-dasharray="2.5 2"/>
+                <path d="M29 7C23 14 23 26 29 33" stroke="#FEF2F2" stroke-width="1.8" stroke-dasharray="2.5 2"/>
+                <path d="M20 11L21.8 16.4L27.2 18.2L21.8 20L20 25.4L18.2 20L12.8 18.2L18.2 16.4L20 11Z" fill="#B8F135"/>
+              </svg>
+              <span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-brand-mint border-2 border-white"></span>
+            </div>
+
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h2 class="font-display font-bold text-base sm:text-lg tracking-tight leading-none">Krikbuzz AI</h2>
+                <span class="px-1.5 py-0.5 rounded-full bg-brand-lime text-slate-950 font-extrabold text-[9px] uppercase tracking-wider">PRO</span>
+              </div>
+              <p class="text-[11px] font-semibold text-indigo-100 mt-1 flex items-center gap-1.5 truncate">
+                <span class="w-1.5 h-1.5 rounded-full bg-brand-lime animate-ping shrink-0"></span>
+                <span>Your Cricket Companion · Online</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Header Controls: Clear, Minimize, Close -->
+          <div class="flex items-center gap-1 shrink-0">
+            <button
+              onclick="clearAIConversation()"
+              title="Clear conversation"
+              aria-label="Clear conversation"
+              class="px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/22 text-white text-[11px] font-bold transition cursor-pointer flex items-center gap-1"
+            >
+              <span>🗑️</span>
+              <span class="hidden sm:inline">Clear</span>
+            </button>
+            <button
+              onclick="minimizeKrikbuzzAI()"
+              title="Minimize"
+              aria-label="Minimize Krikbuzz AI"
+              class="w-8 h-8 rounded-xl bg-white/12 hover:bg-white/22 text-white font-bold text-sm flex items-center justify-center transition cursor-pointer"
+            >
+              —
+            </button>
+            <button
+              onclick="closeKrikbuzzAI()"
+              title="Close"
+              aria-label="Close Krikbuzz AI"
+              class="w-8 h-8 rounded-xl bg-white/12 hover:bg-rose-500 text-white font-bold text-sm flex items-center justify-center transition cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Match Context Strip inside Drawer -->
+      <div class="shrink-0 px-4 py-2 bg-indigo-50/90 border-b border-indigo-100 flex items-center justify-between text-[11px] font-bold text-slate-700">
+        <span class="flex items-center gap-1.5 truncate">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>IND vs AUS · <strong id="ai-drawer-live-score" class="text-brand-indigo">189/9 (17.1 ov)</strong></span>
+        </span>
+        <span class="text-emerald-700 font-extrabold shrink-0">⚡ Grounded Sync</span>
+      </div>
+
+      <!-- Scrollable Conversation Canvas -->
+      <div id="ai-chat-scroll" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-gradient-to-b from-[#F8FAFF] via-white to-[#F4F7FE]">
+        
+        <!-- Welcome State + Suggested Chips (Shown when conversation starts or is cleared) -->
+        <div id="ai-welcome-view" class="space-y-4">
+          <div class="p-4 rounded-3xl bg-gradient-to-br from-indigo-50 via-white to-lime-50/70 border-2 border-indigo-100 shadow-xs">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-9 h-9 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-lg shadow-2xs">🏏</span>
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand-indigo">Live Match & Rules Assistant</span>
+                <h3 class="font-display font-bold text-sm text-slate-900">Ready for every delivery!</h3>
+              </div>
+            </div>
+            <p class="text-xs sm:text-[13px] font-semibold text-slate-700 leading-relaxed">
+              Hey, cricket fan! 🏏 Ask me anything about cricket or today's match.
+            </p>
+          </div>
+
+          <!-- Suggested Question Chips -->
+          <div class="space-y-2">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 px-1">
+              ✨ Suggested Questions
+            </div>
+            <div class="flex flex-wrap gap-2" id="ai-suggested-chips">
+              <button onclick="sendSuggestedAI('What is a no-ball?')" class="btn-tactile text-left px-3 py-2 rounded-2xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700 hover:text-brand-indigo shadow-2xs transition cursor-pointer">
+                ⚖️ What is a no-ball?
+              </button>
+              <button onclick="sendSuggestedAI('Explain the powerplay')" class="btn-tactile text-left px-3 py-2 rounded-2xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700 hover:text-brand-indigo shadow-2xs transition cursor-pointer">
+                ⚡ Explain the powerplay
+              </button>
+              <button onclick="sendSuggestedAI('Who is the top scorer?')" class="btn-tactile text-left px-3 py-2 rounded-2xl bg-emerald-50/80 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-900 shadow-2xs transition cursor-pointer">
+                📊 Who is the top scorer?
+              </button>
+              <button onclick="sendSuggestedAI('Why is the current team struggling?')" class="btn-tactile text-left px-3 py-2 rounded-2xl bg-amber-50/90 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-900 shadow-2xs transition cursor-pointer">
+                🧠 Why is the current team struggling?
+              </button>
+              <button onclick="sendSuggestedAI('What is a free hit?')" class="btn-tactile text-left px-3 py-2 rounded-2xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700 hover:text-brand-indigo shadow-2xs transition cursor-pointer">
+                💥 What is a free hit?
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Message Thread Container -->
+        <div id="ai-messages-thread" class="space-y-3.5"></div>
+
+        <!-- Typing Indicator (3 Animated Cricket Balls) -->
+        <div id="ai-typing-indicator" class="hidden items-start gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-xs">
+            🏏
+          </div>
+          <div class="px-4 py-3 rounded-2xl rounded-bl-sm bg-indigo-50/90 border border-indigo-100 flex items-center gap-2">
+            <span class="typing-cricket-dot inline-block w-3 h-3 rounded-full bg-rose-500 border border-white shadow-2xs" style="animation-delay: 0s;"></span>
+            <span class="typing-cricket-dot inline-block w-3 h-3 rounded-full bg-amber-400 border border-white shadow-2xs" style="animation-delay: 0.18s;"></span>
+            <span class="typing-cricket-dot inline-block w-3 h-3 rounded-full bg-brand-indigo border border-white shadow-2xs" style="animation-delay: 0.36s;"></span>
+            <span class="text-[11px] font-bold text-brand-indigo ml-1">Analyzing pitch & stats...</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Persistent Cricket-Themed Input Bar (Stays accessible above mobile keyboard) -->
+      <div class="shrink-0 p-3 bg-white border-t border-slate-200/90">
+        <!-- Quick Follow-up Pills when chat is active -->
+        <div id="ai-compact-chips" class="hidden flex items-center gap-1.5 overflow-x-auto pb-2 mb-1">
+          <button onclick="sendSuggestedAI('Who is the top scorer?')" class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer">📊 Top scorer?</button>
+          <button onclick="sendSuggestedAI('Why is the current team struggling?')" class="shrink-0 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold cursor-pointer">🧠 Match analysis</button>
+          <button onclick="sendSuggestedAI('What is a free hit?')" class="shrink-0 px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-brand-indigo border border-indigo-200 text-[11px] font-bold cursor-pointer">💥 Free hit rule</button>
+        </div>
+
+        <form onsubmit="handleAICompanionSubmit(event)" class="flex items-center gap-2">
+          <input
+            id="ai-companion-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Ask about rules, live stats, or tactics..."
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-slate-100/90 border-2 border-slate-200/80 focus:bg-white focus:border-brand-indigo focus:outline-none text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400"
+          />
+          <button
+            type="submit"
+            id="ai-send-btn"
+            aria-label="Send message to Krikbuzz AI"
+            class="btn-tactile shrink-0 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 via-red-600 to-brand-indigo text-white font-display font-bold text-xs sm:text-sm shadow-md flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>Send</span>
+            <span class="text-sm">🏏</span>
+          </button>
+        </form>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- JAVASCRIPT: REAL-TIME STATE, GOOGLE-STYLE +1 BURST & INTERACTIVITY    -->
   <!-- ===================================================================== -->
   <script>
@@ -832,62 +1156,130 @@
         {
           seq: 1834,
           over: '17.1',
+          overNum: 18,
+          ballInOver: 1,
           innings: 2,
           bowler: 'J. Hazlewood',
           batter: 'M. Siraj',
           badge: '6',
           type: 'six',
           runs: 6,
+          extras: 0,
+          milestone: '180 UP FOR AUSTRALIA XI',
           title: 'SIX',
+          commentarySource: 'gemini',
           commentary: 'Full length on middle stump, Siraj lofts it cleanly over long-on for 6 runs!'
         },
         {
           seq: 1833,
           over: '16.6',
+          overNum: 17,
+          ballInOver: 6,
           innings: 2,
           bowler: 'P. Cummins',
           batter: 'J. Bumrah',
           badge: '•',
           type: 'dot',
           runs: 0,
+          extras: 0,
           title: 'Dot ball',
-          commentary: 'Sharp back-of-a-length delivery outside off, defended solidly back down the pitch.'
+          commentarySource: 'fallback',
+          commentary: 'End of the over: sharp back-of-a-length delivery outside off, defended solidly.'
         },
         {
           seq: 1832,
           over: '16.5',
+          overNum: 17,
+          ballInOver: 5,
           innings: 2,
           bowler: 'P. Cummins',
           batter: 'J. Bumrah',
           badge: '2',
           type: 'run',
           runs: 2,
+          extras: 0,
           title: '2 runs',
-          commentary: 'Tucked neatly into the vacant mid-wicket pocket, good hustle between the wickets for two.'
+          commentary: null
         },
         {
           seq: 1831,
           over: '16.5',
+          overNum: 17,
+          ballInOver: 5,
           innings: 2,
           bowler: 'P. Cummins',
           batter: 'M. Siraj',
           badge: '2Nb',
           type: 'extra',
-          runs: 2,
+          extraKind: 'NO-BALL',
+          runs: 1,
+          extras: 1,
           title: 'No-ball (+1 run)',
+          commentarySource: 'fallback',
           commentary: 'Overstepped! Free hit incoming after they scamper through for a quick single.'
         },
         {
           seq: 1830,
           over: '16.4',
+          overNum: 17,
+          ballInOver: 4,
           innings: 2,
           bowler: 'P. Cummins',
           batter: 'M. Siraj',
           badge: '•',
           type: 'dot',
           runs: 0,
+          extras: 0,
           title: 'Dot ball',
-          commentary: 'Yorker-length at the toes, jammed out safely to extra cover for no run.'
+          commentary: null
+        },
+        {
+          seq: 1829,
+          over: '16.3',
+          overNum: 17,
+          ballInOver: 3,
+          innings: 2,
+          bowler: 'P. Cummins',
+          batter: 'M. Siraj',
+          badge: '4',
+          type: 'four',
+          runs: 4,
+          extras: 0,
+          title: 'FOUR',
+          commentarySource: 'gemini',
+          commentary: 'Width offered outside off and slashed past backward point—races away to the fence!'
+        },
+        {
+          seq: 1828,
+          over: '16.2',
+          overNum: 17,
+          ballInOver: 2,
+          innings: 2,
+          bowler: 'P. Cummins',
+          batter: 'K. Yadav',
+          badge: 'W',
+          type: 'wicket',
+          dismissal: 'CAUGHT',
+          runs: 0,
+          extras: 0,
+          title: 'WICKET!',
+          commentarySource: 'gemini',
+          commentary: 'Skied high toward deep mid-wicket! Safe hands under the ball and Cummins strikes!'
+        },
+        {
+          seq: 1827,
+          over: '16.1',
+          overNum: 17,
+          ballInOver: 1,
+          innings: 2,
+          bowler: 'P. Cummins',
+          batter: 'K. Yadav',
+          badge: '1',
+          type: 'run',
+          runs: 1,
+          extras: 0,
+          title: '1 run',
+          commentary: null
         }
       ]
     };
@@ -1016,6 +1408,8 @@
       if (type === 'wicket') matchState.bowler.wickets += 1;
 
       const overStr = formatOvers(matchState.legalBalls);
+      const completedOvers = Math.floor((matchState.legalBalls - 1) / 6);
+      const ballInOver = ((matchState.legalBalls - 1) % 6) + 1;
       const badgeLabel = type === 'wicket' ? 'W' : (runs === 0 ? '•' : String(runs));
 
       // Grounded AI commentary generated strictly from ball facts
@@ -1030,14 +1424,24 @@
       const newBall = {
         seq: matchState.seq,
         over: overStr,
+        overNum: completedOvers + 1,
+        ballInOver: ballInOver,
         innings: 2,
         bowler: matchState.bowler.name,
         batter: matchState.striker.name,
         badge: badgeLabel,
         type: type,
+        dismissal: type === 'wicket' ? 'BOWLED' : null,
         runs: runs,
+        extras: 0,
+        milestone: matchState.runs > 0 && Math.floor(matchState.runs / 50) > Math.floor((matchState.runs - runs) / 50)
+          ? `${Math.floor(matchState.runs / 50) * 50} UP FOR AUSTRALIA XI`
+          : null,
         title: type === 'wicket' ? 'WICKET!' : (runs === 6 ? 'SIX' : runs === 4 ? 'FOUR' : runs === 0 ? 'Dot ball' : `${runs} run${runs > 1 ? 's' : ''}`),
-        commentary: commentaryMap[type] || commentaryMap.run
+        commentarySource: (type === 'wicket' || type === 'six' || type === 'four') ? 'gemini' : 'fallback',
+        commentary: (type === 'wicket' || type === 'six' || type === 'four' || ballInOver === 6)
+          ? (commentaryMap[type] || commentaryMap.run)
+          : null
       };
 
       matchState.feed.unshift(newBall);
@@ -1155,124 +1559,320 @@
       document.getElementById('mobile-seq').textContent = matchState.seq;
       document.getElementById('recent-seq-badge').textContent = matchState.seq;
       document.getElementById('total-balls-pill').textContent = matchState.seq;
+      const timelineCrrEl = document.getElementById('timeline-crr-pill');
+      if (timelineCrrEl) timelineCrrEl.textContent = crr;
 
-      const latest = matchState.feed[0];
-      if (latest) {
-        document.getElementById('last-event-pill').textContent = `Last: ${latest.title} (${latest.type === 'wicket' ? 'W' : '+' + latest.runs})`;
+      // Sync Floating Krikbuzz AI Drawer Live Score Strip
+      const aiLiveScoreEl = document.getElementById('ai-drawer-live-score');
+      if (aiLiveScoreEl) {
+        aiLiveScoreEl.textContent = `${matchState.runs}/${matchState.wickets} (${oversStr} ov)`;
       }
 
-      // Batter & Bowler cards
-      const sr = ((matchState.striker.runs / matchState.striker.balls) * 100).toFixed(1);
-      document.getElementById('striker-name').textContent = `${matchState.striker.name} *`;
-      document.getElementById('striker-stats').textContent = `${matchState.striker.runs} (${matchState.striker.balls}) · SR ${sr}`;
-      document.getElementById('bowler-stats').textContent = `${formatOvers(matchState.bowler.oversBalls)} - 0 - ${matchState.bowler.runs} - ${matchState.bowler.wickets}`;
+      // Render Grounded AI Innings Summary Highlights
+      renderAIInningsSummary(oversStr, crr, runsNeeded, ballsLeft);
+      renderRecentBallsStrip();
 
-      // Recent Deliveries Strip
-      const chipContainer = document.getElementById('recent-balls-strip');
-      chipContainer.innerHTML = matchState.recentChips.map((chip, idx) => {
-        let style = 'bg-slate-100 text-slate-700 border-slate-200';
-        if (chip.type === 'six') style = 'bg-gradient-to-br from-emerald-400 to-brand-mint text-white border-emerald-500 shadow-xs';
-        else if (chip.type === 'four') style = 'bg-brand-lime text-slate-900 border-lime-400 shadow-xs';
-        else if (chip.type === 'wicket') style = 'bg-rose-500 text-white border-rose-600 shadow-xs';
-        else if (chip.type === 'extra') style = 'bg-amber-100 text-amber-900 border-amber-300';
-        else if (chip.type === 'run') style = 'bg-indigo-50 text-brand-indigo border-indigo-200';
-
-        return `<span class="${idx === 0 ? 'animate-chip-in ring-2 ring-indigo-300' : ''} shrink-0 min-w-[38px] h-9 px-2.5 rounded-xl border-2 font-display font-bold text-sm flex items-center justify-center ${style}">${chip.label}</span>`;
-      }).join('');
-
-      // Ball-by-Ball Feed
-      const feedContainer = document.getElementById('ball-feed-list');
-      feedContainer.innerHTML = matchState.feed.map((item, idx) => {
-        let badgeStyle = 'bg-slate-100 text-slate-700 border-slate-200';
-        let rightPill = 'bg-slate-100 text-slate-600';
-        let cardBorder = 'border-slate-200/80 bg-slate-50/50';
-
-        if (item.type === 'six') {
-          badgeStyle = 'bg-emerald-500 text-white border-emerald-600';
-          rightPill = 'bg-emerald-100 text-emerald-800';
-          cardBorder = idx === 0 ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200/80 bg-white';
-        } else if (item.type === 'four') {
-          badgeStyle = 'bg-brand-lime text-slate-950 border-lime-400';
-          rightPill = 'bg-lime-100 text-lime-900';
-          cardBorder = idx === 0 ? 'border-lime-300 bg-lime-50/40' : 'border-slate-200/80 bg-white';
-        } else if (item.type === 'wicket') {
-          badgeStyle = 'bg-rose-500 text-white border-rose-600';
-          rightPill = 'bg-rose-100 text-rose-800';
-          cardBorder = 'border-rose-300 bg-rose-50/50';
-        } else if (item.type === 'extra') {
-          badgeStyle = 'bg-amber-400 text-slate-950 border-amber-500';
-          rightPill = 'bg-amber-100 text-amber-900';
-        } else if (item.type === 'run') {
-          badgeStyle = 'bg-indigo-100 text-brand-indigo border-indigo-200';
-          rightPill = 'bg-indigo-50 text-brand-indigo';
-        }
-
-        return `
-          <div class="${idx === 0 ? 'animate-chip-in' : ''} p-3.5 rounded-2xl border ${cardBorder} transition hover:shadow-xs">
-            <div class="flex items-start gap-3">
-              <div class="w-10 h-10 rounded-xl border-2 font-display font-bold text-sm flex items-center justify-center shrink-0 ${badgeStyle}">
-                ${item.badge}
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-extrabold text-slate-400">Ov ${item.over} · Inn ${item.innings} · <span class="text-brand-indigo">#${item.seq}</span></span>
-                  <span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${rightPill}">${item.type === 'wicket' ? 'OUT' : '+' + item.runs}</span>
-                </div>
-                <div class="font-bold text-sm text-slate-900 mt-0.5">
-                  ${item.bowler} to ${item.batter} — <span class="text-brand-indigo">${item.title}</span>
-                </div>
-                <p class="text-xs text-slate-600 mt-1 bg-white/90 px-2.5 py-1.5 rounded-xl border border-slate-100">
-                  🤖 ${item.commentary}
-                </p>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
+      const latest = matchState.feed[0];
+      // Ball-by-Ball Feed -> Premium Live Cricket Timeline with Over Separators & Event Cards
+      renderBroadcastTimeline();
 
       renderPredictions();
       renderLeaderboard();
       renderChat();
     }
 
-    // --- Grounded "Ask the Match" Q&A Handler (M6 Guardrails) ---
-    function askMatchPreset(q) {
-      document.getElementById('ask-input').value = q;
-      processAskQuestion(q);
+    // --- Render Synchronized Horizontal Recent-Ball Strip ---
+    function focusTimelineBall(seq) {
+      const target = document.querySelector(`[data-seq="${seq}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.add('ring-2', 'ring-brand-indigo', 'rounded-2xl');
+      setTimeout(() => {
+        target.classList.remove('ring-2', 'ring-brand-indigo', 'rounded-2xl');
+      }, 1400);
     }
 
-    function handleAskSubmit(e) {
-      e.preventDefault();
-      const input = document.getElementById('ask-input');
-      const q = input.value.trim();
-      if (!q) return;
-      processAskQuestion(q);
+    function renderRecentBallsStrip() {
+      const strip = document.getElementById('recent-balls-strip');
+      if (!strip) return;
+      const items = matchState.feed.slice(0, 10);
+      strip.innerHTML = items.map((b, idx) => {
+        let chipClass = 'bg-slate-100 text-slate-700 border-slate-200';
+        if (b.type === 'six') chipClass = 'bg-gradient-to-br from-emerald-500 to-lime-400 text-slate-950 border-emerald-400 shadow-xs';
+        else if (b.type === 'four') chipClass = 'bg-gradient-to-br from-blue-600 to-brand-indigo text-white border-blue-500 shadow-xs';
+        else if (b.type === 'wicket') chipClass = 'bg-rose-600 text-white border-rose-500 shadow-xs';
+        else if (b.type === 'extra') chipClass = 'bg-amber-200 text-amber-950 border-amber-300';
+        else if (b.runs > 0) chipClass = 'bg-indigo-50 text-brand-indigo border-indigo-200';
+
+        return `
+          <button
+            type="button"
+            onclick="focusTimelineBall(${b.seq})"
+            title="Ov ${b.over} · ${b.batter} (${b.title})"
+            class="${idx === 0 ? 'animate-chip-in ring-2 ring-indigo-300' : ''} shrink-0 min-w-[44px] px-2.5 py-1.5 rounded-2xl border-2 font-display font-bold text-xs flex flex-col items-center justify-center transition hover:scale-105 cursor-pointer ${chipClass}"
+          >
+            <span class="text-sm leading-none">${b.badge}</span>
+            <span class="text-[9px] font-sans font-bold opacity-80 mt-0.5">${b.over}</span>
+          </button>
+        `;
+      }).join('');
     }
 
-    function processAskQuestion(q) {
-      const lower = q.toLowerCase();
-      const oversStr = formatOvers(matchState.legalBalls);
-      const crr = ((matchState.runs / matchState.legalBalls) * 6).toFixed(2);
-      let ans = '';
+    // --- Render Grounded 3-Highlight AI Innings Summary Card ---
+    function renderAIInningsSummary(oversStr, crr, runsNeeded, ballsLeft) {
+      const container = document.getElementById('ai-innings-highlights');
+      if (!container) return;
 
-      if (lower.includes('top scorer') || lower.includes('highest') || lower.includes('batter')) {
-        ans = `Based on live match data, <strong>S. Gill</strong> is the top scorer with <strong>68 runs off 39 balls</strong>, followed by <strong>M. Siraj*</strong> with <strong>${matchState.striker.runs} (${matchState.striker.balls})</strong>.`;
-      } else if (lower.includes('run rate') || lower.includes('crr') || lower.includes('score')) {
-        ans = `Australia XI is at <strong>${matchState.runs}/${matchState.wickets}</strong> in <strong>${oversStr} overs</strong>, maintaining a current run rate of <strong>${crr} RPO</strong>.`;
-      } else if (lower.includes('wicket')) {
-        ans = `<strong>${matchState.wickets} wickets</strong> have fallen in Innings 2. J. Hazlewood currently has ${matchState.bowler.wickets} wickets for ${matchState.bowler.runs} runs.`;
-      } else {
-        ans = `🛡️ <strong>Grounded Guardrail:</strong> I can only answer questions verified by the live scorecard and ball-by-ball records for <em>India XI vs Australia XI</em> (currently ${matchState.runs}/${matchState.wickets} at ${oversStr} ov). I cannot speculate on external trivia or future tournament results.`;
+      const topBatter = matchState.nonStriker.runs >= matchState.striker.runs ? matchState.nonStriker : matchState.striker;
+      const highlights = [
+        {
+          icon: '🏏',
+          tag: 'ANCHOR KNOCK',
+          tagClass: 'bg-indigo-100 text-brand-indigo',
+          text: `${topBatter.name} anchors Innings 2 with ${topBatter.runs} (${topBatter.balls}), keeping the chase alive at ${oversStr} overs.`
+        },
+        {
+          icon: '⚡',
+          tag: 'CHASE EQUATION',
+          tagClass: 'bg-lime-100 text-lime-900',
+          text: `Australia XI sits at ${matchState.runs}/${matchState.wickets} (CRR ${crr}), needing ${runsNeeded} runs off ${ballsLeft} remaining deliveries.`
+        },
+        {
+          icon: '☄️',
+          tag: 'BOWLING IMPACT',
+          tagClass: 'bg-rose-100 text-rose-800',
+          text: `${matchState.bowler.name} has claimed ${matchState.bowler.wickets} wicket${matchState.bowler.wickets === 1 ? '' : 's'} for ${matchState.bowler.runs} runs as India XI tightens the death overs.`
+        }
+      ];
+
+      container.innerHTML = highlights.map(h => `
+        <div class="p-3 rounded-2xl bg-slate-50/90 hover:bg-indigo-50/40 border border-slate-200/75 transition flex items-start gap-2.5">
+          <span class="w-7 h-7 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-sm shrink-0 shadow-2xs">${h.icon}</span>
+          <div class="min-w-0 flex-1">
+            <span class="inline-block px-2 py-0.2 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${h.tagClass} mb-0.5">${h.tag}</span>
+            <p class="text-xs font-semibold text-slate-700 leading-relaxed">${h.text}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // --- Helper: Player Initials & Illustrated Cricket Role Chip ---
+    function renderPlayerBadge(name, role) {
+      const clean = name.replace('*', '').trim();
+      const parts = clean.split(' ');
+      const initials = parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : clean.slice(0, 2).toUpperCase();
+      if (role === 'bowler') {
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200/80 text-slate-800 font-bold text-xs">
+            <span class="w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-display font-bold inline-flex items-center justify-center shrink-0">☄</span>
+            <span class="truncate max-w-[96px] sm:max-w-none">${name}</span>
+          </span>
+        `;
       }
-
-      document.getElementById('ask-response-text').innerHTML = ans;
+      return `
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-slate-900 font-bold text-xs">
+          <span class="w-4 h-4 rounded-full bg-brand-indigo text-brand-lime text-[9px] font-display font-bold inline-flex items-center justify-center shrink-0">${initials}</span>
+          <span class="truncate max-w-[96px] sm:max-w-none">${name}</span>
+        </span>
+      `;
     }
 
-    function triggerVoiceAsk() {
-      const sampleVoiceQueries = ['Who is the top scorer?', 'What is the current run rate?', 'How many wickets fell?'];
-      const picked = sampleVoiceQueries[Math.floor(Math.random() * sampleVoiceQueries.length)];
-      document.getElementById('ask-input').value = `🎙️ "${picked}"`;
-      processAskQuestion(picked);
+    // --- Render Premium Broadcast Cricket Timeline ---
+    function renderBroadcastTimeline() {
+      const feedContainer = document.getElementById('ball-feed-list');
+      if (!feedContainer) return;
+
+      // Group deliveries by overNum so we can render crisp Over Separators & Completed Over Markers
+      const overGroups = new Map();
+      matchState.feed.forEach(item => {
+        const key = `${item.innings}-${item.overNum}`;
+        if (!overGroups.has(key)) overGroups.set(key, []);
+        overGroups.get(key).push(item);
+      });
+
+      let html = '';
+      let globalIdx = 0;
+
+      overGroups.forEach((ballsInGroup) => {
+        const sample = ballsInGroup[0];
+        const overNumber = sample.overNum;
+        const overRuns = ballsInGroup.reduce((sum, b) => sum + b.runs, 0);
+        const overWickets = ballsInGroup.filter(b => b.type === 'wicket').length;
+        const isCompletedOver = ballsInGroup.some(b => b.ballInOver === 6);
+
+        // Mini 6-ball summary chips in chronological order for the over separator
+        const chronoChips = [...ballsInGroup].reverse().map(b => {
+          let cStyle = 'bg-slate-100 text-slate-700 border-slate-200';
+          if (b.type === 'six') cStyle = 'bg-brand-indigo text-brand-lime border-indigo-500';
+          else if (b.type === 'four') cStyle = 'bg-brand-lime text-slate-950 border-lime-400';
+          else if (b.type === 'wicket') cStyle = 'bg-rose-500 text-white border-rose-600';
+          else if (b.type === 'extra') cStyle = 'bg-amber-200 text-amber-950 border-amber-300';
+          return `<span class="w-5 h-5 rounded-md border text-[10px] font-display font-bold inline-flex items-center justify-center ${cStyle}">${b.badge}</span>`;
+        }).join('');
+
+        // Over Separator Pill / Milestone Marker
+        html += `
+          <div class="relative z-10 flex items-center gap-2.5 py-1">
+            <div class="w-10 h-10 rounded-2xl ${isCompletedOver ? 'bg-slate-900 text-brand-lime border-2 border-slate-700' : 'bg-indigo-100 text-brand-indigo border-2 border-indigo-200'} font-display font-bold text-xs flex flex-col items-center justify-center shrink-0 shadow-xs">
+              <span class="text-[8px] uppercase leading-none opacity-80">OV</span>
+              <span class="text-sm leading-tight">${overNumber}</span>
+            </div>
+            <div class="flex-1 min-w-0 px-3 py-2 rounded-2xl ${isCompletedOver ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xs' : 'bg-indigo-50/90 border border-indigo-200/80 text-slate-800'} flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider ${isCompletedOver ? 'text-brand-lime' : 'text-brand-indigo'}">
+                  ${isCompletedOver ? `✓ End of Over ${overNumber}` : `⚡ Over ${overNumber} Live`}
+                </span>
+                <span class="text-[11px] font-bold ${isCompletedOver ? 'text-indigo-200' : 'text-slate-500'}">
+                  ${overRuns} run${overRuns === 1 ? '' : 's'}${overWickets > 0 ? ` · ${overWickets} wkt` : ''}
+                </span>
+              </div>
+              <div class="flex items-center gap-1 overflow-x-auto">
+                ${chronoChips}
+              </div>
+            </div>
+          </div>
+        `;
+
+        // Render Each Delivery Card inside this Over
+        ballsInGroup.forEach((item) => {
+          const isNewest = globalIdx === 0;
+          globalIdx++;
+
+          const isBoundaryFour = item.type === 'four';
+          const isBoundarySix = item.type === 'six';
+          const isWicket = item.type === 'wicket';
+          const isExtra = item.type === 'extra';
+          const isMajor = isBoundaryFour || isBoundarySix || isWicket;
+
+          // Timeline Node Badge Styling
+          let nodeStyle = 'bg-white text-slate-700 border-slate-300';
+          let cardStyle = 'bg-slate-50/75 border-slate-200/85 p-3';
+          let eventBanner = '';
+          let scoreTagStyle = 'bg-slate-200/75 text-slate-700';
+          let aiStripStyle = 'bg-white border-slate-200/70 text-slate-600';
+
+          if (isBoundarySix) {
+            nodeStyle = 'bg-gradient-to-br from-brand-lime to-emerald-500 text-slate-950 border-white ring-2 ring-lime-300 shadow-md';
+            cardStyle = `relative overflow-hidden ${isNewest ? 'boundary-shimmer' : ''} bg-gradient-to-br from-lime-50 via-emerald-50/95 to-green-50/80 border-2 border-lime-500 p-3.5 sm:p-4 shadow-md`;
+            scoreTagStyle = 'bg-emerald-600 text-white shadow-2xs';
+            aiStripStyle = 'bg-white/95 border-emerald-200 text-slate-800 font-medium';
+            eventBanner = `
+              <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-lime-300/70">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-600 to-lime-500 text-white font-display font-bold text-[11px] tracking-wide shadow-2xs">
+                  🎉 MAXIMUM SIX · +6 RUNS
+                </span>
+                <svg class="w-16 h-5 text-emerald-600 shrink-0" viewBox="0 0 64 20" fill="none" aria-hidden="true">
+                  <path d="M4 17 Q32 -2 58 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="${isNewest ? 'animate-trajectory-arc' : ''}" />
+                  <circle cx="58" cy="14" r="3" fill="#84cc16" />
+                </svg>
+              </div>
+            `;
+          } else if (isBoundaryFour) {
+            nodeStyle = 'bg-gradient-to-br from-brand-indigo to-blue-600 text-white border-indigo-200 ring-2 ring-blue-200 shadow-sm';
+            cardStyle = `relative overflow-hidden ${isNewest ? 'boundary-shimmer' : ''} bg-gradient-to-br from-blue-50/95 via-indigo-50/85 to-white border-2 border-blue-400/85 p-3.5 sm:p-4 shadow-sm`;
+            scoreTagStyle = 'bg-brand-indigo text-white border border-indigo-500';
+            aiStripStyle = 'bg-white/95 border-blue-200 text-slate-800 font-medium';
+            eventBanner = `
+              <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-blue-200/80">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-blue-600 to-brand-indigo text-white font-display font-bold text-[11px] tracking-wide">
+                  ⚡ CRACKING FOUR · +4 BOUNDARY
+                </span>
+                <span class="text-[11px] font-extrabold text-blue-700">Boundary!</span>
+              </div>
+            `;
+          } else if (isWicket) {
+            nodeStyle = 'bg-gradient-to-br from-rose-600 to-pink-600 text-white border-rose-200 ring-2 ring-rose-300 shadow-md';
+            cardStyle = `${isNewest ? 'animate-wicket-shake animate-wicket-glow' : ''} bg-gradient-to-br from-rose-50 via-pink-50/90 to-red-50/80 border-2 border-rose-400 p-3.5 sm:p-4 shadow-sm`;
+            scoreTagStyle = 'bg-rose-600 text-white';
+            aiStripStyle = 'bg-white/95 border-rose-200 text-rose-950 font-medium';
+            eventBanner = `
+              <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-rose-200/80">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-display font-bold text-[11px] tracking-wide shadow-2xs">
+                  🏏💥 WICKET FALLS! · ${item.dismissal || 'OUT'}
+                </span>
+                <span class="text-[11px] font-extrabold text-rose-700">Big Breakthrough!</span>
+              </div>
+            `;
+          } else if (isExtra) {
+            nodeStyle = 'bg-amber-400 text-slate-950 border-amber-500';
+            cardStyle = 'bg-gradient-to-r from-amber-50/90 to-orange-50/60 border-2 border-amber-300/85 p-2.5 sm:p-3';
+            scoreTagStyle = 'bg-amber-400 text-slate-950';
+            aiStripStyle = 'bg-white/90 border-amber-200 text-slate-700';
+          } else if (item.runs > 0) {
+            nodeStyle = 'bg-indigo-100 text-brand-indigo border-indigo-300';
+            cardStyle = 'bg-white border border-slate-200/90 p-2.5 sm:p-3';
+            scoreTagStyle = 'bg-indigo-100 text-brand-indigo';
+          } else {
+            nodeStyle = 'bg-slate-100 text-slate-500 border-slate-200';
+            cardStyle = 'bg-slate-50/70 border border-slate-200/70 p-2.5';
+            scoreTagStyle = 'bg-slate-200/70 text-slate-600';
+          }
+
+          const milestoneBanner = item.milestone ? `
+            <div class="mb-2 px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-200/90 via-yellow-100 to-lime-100 border border-amber-300 flex items-center justify-between text-[11px] font-extrabold text-amber-950">
+              <span>🏆 MILESTONE · ${item.milestone}</span>
+              <span>✨</span>
+            </div>
+          ` : '';
+
+          const sourceBadge = item.commentarySource === 'gemini'
+            ? '<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-indigo-100 text-brand-indigo border border-indigo-200 text-[9px] font-extrabold uppercase tracking-wider">Gemini ✨</span>'
+            : '<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[9px] font-extrabold uppercase tracking-wider">Fallback</span>';
+
+          const commentaryBlock = item.commentary ? `
+            <div class="mt-2 px-3 py-2 rounded-xl border text-xs leading-relaxed flex items-start justify-between gap-2 ${aiStripStyle}">
+              <div class="flex items-start gap-2 min-w-0">
+                <span class="shrink-0 text-sm leading-none mt-0.5" title="Ball Commentary">🎙️</span>
+                <p class="min-w-0 italic">${item.commentary}</p>
+              </div>
+              ${sourceBadge}
+            </div>
+          ` : '';
+
+          html += `
+            <div data-seq="${item.seq}" class="${isNewest ? 'animate-timeline-arrive' : ''} relative z-10 flex items-start gap-2.5 sm:gap-3">
+              <!-- Timeline Ball Node -->
+              <div class="w-10 h-10 rounded-2xl border-2 font-display font-bold text-sm flex items-center justify-center shrink-0 mt-0.5 transition-transform ${nodeStyle}">
+                ${item.badge}
+              </div>
+
+              <!-- Delivery Event Card -->
+              <div class="flex-1 min-w-0 rounded-2xl transition ${cardStyle}">
+                ${milestoneBanner}
+                ${eventBanner}
+
+                <!-- Top Metadata Row: Over.Ball + Seq + Run Badge -->
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200/90 font-display font-bold text-xs text-slate-800">
+                      Ov ${item.over}
+                    </span>
+                    <span class="text-[11px] font-bold text-slate-400">Seq #${item.seq}</span>
+                    ${isExtra ? `<span class="px-1.5 py-0.2 rounded-md bg-amber-200 text-amber-950 text-[10px] font-extrabold uppercase">${item.extraKind || 'Extra'}</span>` : ''}
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-lg font-display font-bold text-xs shrink-0 ${scoreTagStyle}">
+                    ${isWicket ? 'OUT (W)' : `+${(item.runs || 0) + (item.extras || 0)} ${(item.runs || 0) + (item.extras || 0) === 1 ? 'run' : 'runs'}`}
+                  </span>
+                </div>
+
+                <!-- Matchup Row with Mini Illustrated Player Badges -->
+                <div class="flex items-center flex-wrap gap-1.5 text-xs sm:text-[13px] text-slate-700 my-1">
+                  ${renderPlayerBadge(item.bowler, 'bowler')}
+                  <span class="text-[11px] font-extrabold text-slate-400">to</span>
+                  ${renderPlayerBadge(item.batter, 'batter')}
+                  <span class="font-display font-bold ${isMajor ? 'text-sm text-slate-950' : 'text-xs text-brand-indigo'} ml-0.5">
+                    — ${item.title}
+                  </span>
+                </div>
+
+                ${commentaryBlock}
+              </div>
+            </div>
+          `;
+        });
+      });
+
+      feedContainer.innerHTML = html;
     }
 
     // --- Predictions Logic (M4) ---
@@ -1525,6 +2125,293 @@
             : 'nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 font-bold text-[11px]';
         }
       });
+    }
+
+    // =====================================================================
+    // FLOATING AI CRICKET COMPANION ("KRIKBUZZ AI") LOGIC & STREAMING ENGINE
+    // =====================================================================
+    const aiCompanionState = {
+      isOpen: false,
+      isMinimized: false,
+      isStreaming: false,
+      streamTimer: null,
+      messages: []
+    };
+
+    function openKrikbuzzAI() {
+      aiCompanionState.isOpen = true;
+      aiCompanionState.isMinimized = false;
+      document.getElementById('ai-fab-wrapper').classList.add('hidden');
+      document.getElementById('ai-minimized-pill').classList.add('hidden');
+      const panel = document.getElementById('ai-chat-panel');
+      panel.classList.remove('hidden');
+      panel.classList.remove('animate-ai-drawer');
+      void panel.offsetWidth;
+      panel.classList.add('animate-ai-drawer');
+      scrollAIChatToBottom();
+    }
+
+    function minimizeKrikbuzzAI() {
+      aiCompanionState.isOpen = false;
+      aiCompanionState.isMinimized = true;
+      document.getElementById('ai-chat-panel').classList.add('hidden');
+      document.getElementById('ai-fab-wrapper').classList.add('hidden');
+      document.getElementById('ai-minimized-pill').classList.remove('hidden');
+      document.getElementById('ai-mini-status').textContent = `${matchState.runs}/${matchState.wickets} (${formatOvers(matchState.legalBalls)} ov) · Tap to resume`;
+    }
+
+    function closeKrikbuzzAI() {
+      aiCompanionState.isOpen = false;
+      aiCompanionState.isMinimized = false;
+      document.getElementById('ai-chat-panel').classList.add('hidden');
+      document.getElementById('ai-minimized-pill').classList.add('hidden');
+      document.getElementById('ai-fab-wrapper').classList.remove('hidden');
+    }
+
+    function clearAIConversation() {
+      if (aiCompanionState.streamTimer) {
+        clearInterval(aiCompanionState.streamTimer);
+        aiCompanionState.isStreaming = false;
+      }
+      aiCompanionState.messages = [];
+      document.getElementById('ai-typing-indicator').classList.add('hidden');
+      document.getElementById('ai-typing-indicator').classList.remove('flex');
+      document.getElementById('ai-messages-thread').innerHTML = '';
+      document.getElementById('ai-welcome-view').classList.remove('hidden');
+      document.getElementById('ai-compact-chips').classList.add('hidden');
+    }
+
+    function scrollAIChatToBottom() {
+      const container = document.getElementById('ai-chat-scroll');
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+      }
+    }
+
+    function sendSuggestedAI(question) {
+      if (aiCompanionState.isStreaming) return;
+      document.getElementById('ai-companion-input').value = question;
+      submitAIMessage(question);
+    }
+
+    function handleAICompanionSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('ai-companion-input');
+      const text = input.value.trim();
+      if (!text || aiCompanionState.isStreaming) return;
+      input.value = '';
+      submitAIMessage(text);
+    }
+
+    // Generate context-aware response with subtle source label:
+    // "Live Match Data" | "Cricket Knowledge" | "Match Analysis"
+    function buildCricketAIResponse(query, isRetry = false) {
+      const q = query.toLowerCase();
+      const oversStr = formatOvers(matchState.legalBalls);
+      const crr = ((matchState.runs / matchState.legalBalls) * 6).toFixed(2);
+      const runsNeeded = Math.max(0, matchState.target - matchState.runs);
+      const ballsLeft = Math.max(0, 120 - matchState.legalBalls);
+      const reqRate = ballsLeft > 0 ? ((runsNeeded / ballsLeft) * 6).toFixed(2) : '0.00';
+
+      // 1. Live Match Data Queries
+      if (q.includes('top scorer') || q.includes('highest') || q.includes('score') || q.includes('who is batting') || q.includes('bowler') || q.includes('run rate')) {
+        return {
+          category: 'Live Match Data',
+          badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+          badgeIcon: '📡',
+          text: isRetry
+            ? `Updated live scorecard check (${oversStr} ov): S. Gill leads all batters with 68 off 39 balls (SR 174.3), while M. Siraj* is battling on ${matchState.striker.runs} (${matchState.striker.balls}) with Australia XI at ${matchState.runs}/${matchState.wickets} (CRR ${crr}).`
+            : `Right now at ${oversStr} overs, S. Gill is the top scorer with 68 runs off 39 balls (SR 174.3). M. Siraj* is on strike with ${matchState.striker.runs} (${matchState.striker.balls}), chasing ${matchState.target} at a current run rate of ${crr} RPO.`
+        };
+      }
+
+      // 2. Match Analysis Queries
+      if (q.includes('struggling') || q.includes('why') || q.includes('analysis') || q.includes('chance') || q.includes('win') || q.includes('pressure')) {
+        return {
+          category: 'Match Analysis',
+          badgeClass: 'bg-amber-100 text-amber-900 border-amber-200',
+          badgeIcon: '🧠',
+          text: isRetry
+            ? `Tactical breakdown: Having lost ${matchState.wickets} wickets already, the batting side has only ${10 - matchState.wickets} wicket in hand. With ${runsNeeded} needed off ${ballsLeft} balls (RRR ${reqRate}), dot balls from J. Hazlewood & P. Cummins are forcing high-risk boundary shots.`
+            : `Australia XI is under heavy pressure because ${matchState.wickets} wickets have already fallen! With ${runsNeeded} runs needed from ${ballsLeft} balls (required rate ${reqRate}) and tail-ender M. Siraj* on strike, India XI's death bowlers can attack the stumps freely.`
+        };
+      }
+
+      // 3. Cricket Knowledge Queries (Rules & Laws)
+      if (q.includes('no-ball') || q.includes('no ball')) {
+        return {
+          category: 'Cricket Knowledge',
+          badgeClass: 'bg-indigo-100 text-brand-indigo border-indigo-200',
+          badgeIcon: '📘',
+          text: isRetry
+            ? `Under MCC Law 21, a no-ball occurs when the bowler oversteps the popping crease without some part of the front foot grounded behind it, bowls above waist height on the full, or breaches fielding restrictions. It awards +1 penalty run, an extra delivery, and a Free Hit in white-ball cricket!`
+            : `A no-ball is an illegal delivery—most commonly when the bowler's front foot lands completely beyond the front crease line. The batting team gets 1 bonus run, the ball must be re-bowled, and in T20/ODI matches the very next delivery becomes a Free Hit!`
+        };
+      }
+
+      if (q.includes('powerplay')) {
+        return {
+          category: 'Cricket Knowledge',
+          badgeClass: 'bg-indigo-100 text-brand-indigo border-indigo-200',
+          badgeIcon: '📘',
+          text: isRetry
+            ? `In T20 cricket, Overs 1–6 form the mandatory Powerplay: only 2 fielders are permitted outside the 30-yard inner circle, encouraging openers to loft balls over the infield for quick boundaries.`
+            : `The Powerplay in T20 matches is the first 6 overs of an innings. During these 36 legal balls, a maximum of 2 fielders are allowed outside the 30-yard circle—creating huge gaps in the outfield for aggressive boundary hitting!`
+        };
+      }
+
+      if (q.includes('free hit')) {
+        return {
+          category: 'Cricket Knowledge',
+          badgeClass: 'bg-indigo-100 text-brand-indigo border-indigo-200',
+          badgeIcon: '📘',
+          text: isRetry
+            ? `On a Free Hit delivery, the striker has full license to swing big because they cannot be dismissed bowled, caught, LBW, or stumped—only run out, hit the ball twice, or obstructing the field still apply!`
+            : `A Free Hit follows every no-ball in T20s and ODIs. On that next ball, the batter cannot be out bowled, caught, or LBW (only run-out applies), and the fielding captain cannot change the field unless the batters crossed on the no-ball!`
+        };
+      }
+
+      // Default Smart Hybrid Response
+      return {
+        category: 'Live Match Data',
+        badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        badgeIcon: '📡',
+        text: `Live update (${oversStr} ov): Australia XI is ${matchState.runs}/${matchState.wickets} needing ${runsNeeded} runs off ${ballsLeft} balls. Ask me about specific rules (like LBW, Powerplay, Free Hit) or live player stats anytime!`
+      };
+    }
+
+    function submitAIMessage(userText) {
+      // Hide welcome screen once conversation begins
+      document.getElementById('ai-welcome-view').classList.add('hidden');
+      document.getElementById('ai-compact-chips').classList.remove('hidden');
+
+      const msgId = `ai-msg-${Date.now()}`;
+      aiCompanionState.messages.push({ role: 'user', text: userText });
+
+      const thread = document.getElementById('ai-messages-thread');
+      const userBubble = document.createElement('div');
+      userBubble.className = 'animate-chip-in flex justify-end';
+      userBubble.innerHTML = `
+        <div class="max-w-[82%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-gradient-to-br from-brand-indigo to-violet-600 text-white text-xs sm:text-[13px] font-semibold leading-relaxed shadow-sm">
+          ${escapeHTML(userText)}
+        </div>
+      `;
+      thread.appendChild(userBubble);
+      scrollAIChatToBottom();
+
+      // Show animated 3-cricket-ball typing indicator
+      const typingEl = document.getElementById('ai-typing-indicator');
+      typingEl.classList.remove('hidden');
+      typingEl.classList.add('flex');
+      aiCompanionState.isStreaming = true;
+      scrollAIChatToBottom();
+
+      const responseObj = buildCricketAIResponse(userText, false);
+
+      setTimeout(() => {
+        typingEl.classList.add('hidden');
+        typingEl.classList.remove('flex');
+        streamAIReplyBubble(msgId, userText, responseObj);
+      }, 750);
+    }
+
+    function streamAIReplyBubble(msgId, originalQuestion, responseObj) {
+      const thread = document.getElementById('ai-messages-thread');
+      const wrapper = document.createElement('div');
+      wrapper.id = msgId;
+      wrapper.className = 'animate-chip-in flex items-start gap-2.5';
+
+      wrapper.innerHTML = `
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-red-700 text-white border border-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 shadow-xs">
+          🏏
+        </div>
+        <div class="flex-1 min-w-0 max-w-[86%] rounded-2xl rounded-bl-sm bg-white border border-indigo-100 p-3.5 shadow-xs space-y-2">
+          <!-- Subtle Grounding / Knowledge Category Pill -->
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-extrabold tracking-wide ${responseObj.badgeClass}">
+              <span>${responseObj.badgeIcon}</span>
+              <span>${responseObj.category}</span>
+            </span>
+            <span class="text-[10px] font-semibold text-slate-400">Krikbuzz AI</span>
+          </div>
+
+          <!-- Streaming Text Container -->
+          <p class="ai-stream-body text-xs sm:text-[13px] font-medium text-slate-800 leading-relaxed"></p>
+
+          <!-- Action Controls: Copy & Retry (Revealed cleanly after stream completes) -->
+          <div class="ai-msg-actions hidden pt-1.5 border-t border-slate-100 flex items-center gap-2">
+            <button type="button" class="ai-copy-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-brand-indigo text-[11px] font-bold transition flex items-center gap-1 cursor-pointer">
+              📋 Copy
+            </button>
+            <button type="button" class="ai-retry-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 text-slate-600 hover:text-amber-800 text-[11px] font-bold transition flex items-center gap-1 cursor-pointer">
+              🔄 Retry
+            </button>
+          </div>
+        </div>
+      `;
+
+      thread.appendChild(wrapper);
+      const textTarget = wrapper.querySelector('.ai-stream-body');
+      const actionsBar = wrapper.querySelector('.ai-msg-actions');
+      const copyBtn = wrapper.querySelector('.ai-copy-btn');
+      const retryBtn = wrapper.querySelector('.ai-retry-btn');
+
+      // Word-by-word streaming reveal
+      const words = responseObj.text.split(' ');
+      let idx = 0;
+
+      aiCompanionState.streamTimer = setInterval(() => {
+        if (idx < words.length) {
+          const partial = words.slice(0, idx + 1).join(' ');
+          textTarget.innerHTML = `${escapeHTML(partial)}<span class="stream-cursor"></span>`;
+          idx++;
+          scrollAIChatToBottom();
+        } else {
+          clearInterval(aiCompanionState.streamTimer);
+          aiCompanionState.isStreaming = false;
+          textTarget.textContent = responseObj.text;
+          actionsBar.classList.remove('hidden');
+          scrollAIChatToBottom();
+        }
+      }, 36);
+
+      // Copy button handler (iFrame-safe fallback included)
+      copyBtn.addEventListener('click', () => {
+        const temp = document.createElement('textarea');
+        temp.value = responseObj.text;
+        document.body.appendChild(temp);
+        temp.select();
+        try { document.execCommand('copy'); } catch (err) {}
+        document.body.removeChild(temp);
+        copyBtn.innerHTML = '✅ Copied!';
+        setTimeout(() => { copyBtn.innerHTML = '📋 Copy'; }, 1800);
+      });
+
+      // Retry button handler
+      retryBtn.addEventListener('click', () => {
+        if (aiCompanionState.isStreaming) return;
+        wrapper.remove();
+        const typingEl = document.getElementById('ai-typing-indicator');
+        typingEl.classList.remove('hidden');
+        typingEl.classList.add('flex');
+        aiCompanionState.isStreaming = true;
+        scrollAIChatToBottom();
+
+        const regenerated = buildCricketAIResponse(originalQuestion, true);
+        setTimeout(() => {
+          typingEl.classList.add('hidden');
+          typingEl.classList.remove('flex');
+          streamAIReplyBubble(`ai-msg-${Date.now()}`, originalQuestion, regenerated);
+        }, 650);
+      });
+    }
+
+    function escapeHTML(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     // Initial Render

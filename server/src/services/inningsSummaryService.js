@@ -5,6 +5,15 @@ import { calculateRunRate, formatOvers } from './scoringService.js';
 
 const summaryCache = new Map();
 const inFlightSummaries = new Set();
+const MAX_SUMMARY_CACHE_ENTRIES = 50;
+
+/**
+ * Reset cached innings summaries (for tests).
+ */
+export function resetInningsSummaryCache() {
+  summaryCache.clear();
+  inFlightSummaries.clear();
+}
 
 function cacheKey(matchId, cycle, innings) {
   return `${matchId}:${cycle}:${innings}`;
@@ -102,6 +111,7 @@ export async function generateInningsSummary(
         responseMimeType: 'application/json',
         temperature: 0.3,
         fetchImpl,
+        context: 'innings-summary',
       });
 
       if (raw) {
@@ -130,6 +140,10 @@ export async function generateInningsSummary(
       }
     }
 
+    if (summaryCache.size >= MAX_SUMMARY_CACHE_ENTRIES) {
+      const oldestKey = summaryCache.keys().next().value;
+      summaryCache.delete(oldestKey);
+    }
     summaryCache.set(key, result);
     if (typeof broadcastFn === 'function') {
       broadcastFn(match.id, result);

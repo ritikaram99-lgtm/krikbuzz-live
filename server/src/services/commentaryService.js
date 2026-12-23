@@ -3,6 +3,48 @@ import { AppError } from '../utils/AppError.js';
 import { callGemini, hasGeminiConfigured } from './geminiClient.js';
 
 const inFlightCommentary = new Set();
+const lastAiCommentaryAtByMatch = new Map();
+const DEFAULT_COMMENTARY_COOLDOWN_MS = 15_000;
+
+/**
+ * Reset per-match commentary cooldown state (for tests).
+ */
+export function resetCommentaryCooldown() {
+  lastAiCommentaryAtByMatch.clear();
+}
+
+/**
+ * Determine whether a delivery merits a Gemini AI commentary call.
+ * Prioritizes wickets, boundaries (4/6), 50-run team milestones, and end-of-over deliveries.
+ * Routine deliveries use deterministic commentary to preserve Gemini quota.
+ */
+export function shouldUseAiForBall(
+  ball,
+  match = null,
+  { now = Date.now(), cooldownMs = DEFAULT_COMMENTARY_COOLDOWN_MS } = {}
+) {
+  if (!ball) return false;
+
+  if (ball.isWicket) {
+    return true;
+  }
+
+  const isBoundary = ball.runs === 4 || ball.runs === 6;
+  const isOverEnd = Boolean(ball.isLegal) && ball.ballInOver === 6;
+  const ballTotalRuns = (ball.runs || 0) + (ball.extras || 0);
+  const isTeamMilestone =
+    Boolean(match) &&
+    match.totalRuns > 0 &&
+    Math.floor(match.totalRuns / 50) > Math.floor(Math.max(0, match.totalRuns - ballTotalRuns) / 50);
+
+  if (!isBoundary && !isOverEnd && !isTeamMilestone) {
+    return false;
+  }
+
+  const matchKey = match?.id || ball.matchId || 'default';
+  const lastAt = lastAiCommentaryAtByMatch.get(matchKey);
+  return !lastAt || now - lastAt >= cooldownMs;
+}
 
 /**
  * Deterministic cricket commentary strictly derived from persisted ball & match fields.
@@ -48,15 +90,23 @@ export function buildDeterministicCommentary(ball, match = null) {
 }
 
 /**
- * Generate commentary via Gemini using structured match/ball facts, falling back safely.
+ * Generate commentary via Gemini for high-priority deliveries (with cooldown),
+ * falling back to deterministic commentary for routine balls or AI unavailability.
  */
-export async function generateCommentaryForBall(ball, match = null, { fetchImpl = globalThis.fetch } = {}) {
-  if (!hasGeminiConfigured()) {
+export async function generateCommentaryForBall(
+  ball,
+  match = null,
+  { fetchImpl = globalThis.fetch, now = Date.now(), cooldownMs = DEFAULT_COMMENTARY_COOLDOWN_MS } = {}
+) {
+  if (!hasGeminiConfigured() || !shouldUseAiForBall(ball, match, { now, cooldownMs })) {
     return {
       text: buildDeterministicCommentary(ball, match),
       source: 'fallback',
     };
   }
+
+  const matchKey = match?.id || ball.matchId || 'default';
+  lastAiCommentaryAtByMatch.set(matchKey, now);
 
   const structuredFact = {
     match: match
@@ -92,6 +142,8 @@ export async function generateCommentaryForBall(ball, match = null, { fetchImpl 
     responseMimeType: 'text/plain',
     temperature: 0.4,
     fetchImpl,
+    context: 'commentary',
+    now,
   });
 
   if (!aiText) {

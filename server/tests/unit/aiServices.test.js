@@ -4,7 +4,14 @@ import { env } from '../../src/config/env.js';
 import {
   buildDeterministicCommentary,
   generateCommentaryForBall,
+  resetCommentaryCooldown,
+  shouldUseAiForBall,
 } from '../../src/services/commentaryService.js';
+import {
+  callGemini,
+  isGeminiInCooldown,
+  resetGeminiCooldown,
+} from '../../src/services/geminiClient.js';
 import { buildDeterministicAnswer } from '../../src/services/askMatchService.js';
 import { buildDeterministicInningsSummary } from '../../src/services/inningsSummaryService.js';
 import { checkAskRateLimit, resetAskRateLimits } from '../../src/utils/rateLimiter.js';
@@ -29,10 +36,14 @@ describe('AI Commentary & Ask the Match (unit)', () => {
 
     const originalKey = env.geminiApiKey;
     env.geminiApiKey = 'test-gemini-key';
+    resetCommentaryCooldown();
+    resetGeminiCooldown();
     try {
       const aiRes = await generateCommentaryForBall(ball, match, {
+        now: 100_000,
         fetchImpl: async () => ({
           ok: true,
+          status: 200,
           json: async () => ({
             candidates: [{ content: { parts: [{ text: 'Kohli drives Starc through cover for four!' }] } }],
           }),
@@ -42,6 +53,7 @@ describe('AI Commentary & Ask the Match (unit)', () => {
       assert.ok(aiRes.text.includes('Kohli'));
 
       const timeoutFallback = await generateCommentaryForBall(ball, match, {
+        now: 120_000,
         fetchImpl: async () => {
           throw new Error('Request aborted');
         },
@@ -50,6 +62,118 @@ describe('AI Commentary & Ask the Match (unit)', () => {
       assert.ok(timeoutFallback.text.includes('FOUR!'));
     } finally {
       env.geminiApiKey = originalKey;
+      resetCommentaryCooldown();
+      resetGeminiCooldown();
+    }
+  });
+
+  it('skips Gemini for routine deliveries, prioritizes wickets/boundaries, and enforces cooldown', async () => {
+    const originalKey = env.geminiApiKey;
+    env.geminiApiKey = 'test-gemini-key';
+    resetCommentaryCooldown();
+    resetGeminiCooldown();
+
+    let fetchCalls = 0;
+    const mockFetch = async () => {
+      fetchCalls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'Exciting cricket moment!' }] } }],
+        }),
+      };
+    };
+
+    try {
+      const match = { id: 'm-smart', teamA: 'India XI', teamB: 'Australia XI', currentInnings: 1, totalRuns: 12, wickets: 0 };
+      const dotBall = { matchId: 'm-smart', over: 1, ballInOver: 1, batter: 'V. Kohli', bowler: 'M. Starc', runs: 0, extras: 0, extraType: 'NONE', isWicket: false, isLegal: true };
+      const singleBall = { ...dotBall, ballInOver: 2, runs: 1 };
+      const boundaryBall = { ...dotBall, ballInOver: 3, runs: 4 };
+      const secondBoundary = { ...dotBall, ballInOver: 4, runs: 6 };
+      const wicketBall = { ...dotBall, ballInOver: 5, runs: 0, isWicket: true, wicketType: 'BOWLED' };
+
+      // Routine deliveries must never call Gemini
+      assert.equal(shouldUseAiForBall(dotBall, match, { now: 1000 }), false);
+      const dotRes = await generateCommentaryForBall(dotBall, match, { now: 1000, fetchImpl: mockFetch });
+      const singleRes = await generateCommentaryForBall(singleBall, match, { now: 2000, fetchImpl: mockFetch });
+      assert.equal(dotRes.source, 'fallback');
+      assert.equal(singleRes.source, 'fallback');
+      assert.equal(fetchCalls, 0);
+
+      // Boundary triggers Gemini once, then cooldown suppresses immediate next boundary
+      const b1 = await generateCommentaryForBall(boundaryBall, match, { now: 10_000, fetchImpl: mockFetch });
+      const b2 = await generateCommentaryForBall(secondBoundary, match, { now: 13_000, fetchImpl: mockFetch });
+      assert.equal(b1.source, 'gemini');
+      assert.equal(b2.source, 'fallback');
+      assert.equal(fetchCalls, 1);
+
+      // Wickets always qualify even within boundary cooldown
+      const w1 = await generateCommentaryForBall(wicketBall, match, { now: 14_000, fetchImpl: mockFetch });
+      assert.equal(w1.source, 'gemini');
+      assert.equal(fetchCalls, 2);
+    } finally {
+      env.geminiApiKey = originalKey;
+      resetCommentaryCooldown();
+      resetGeminiCooldown();
+    }
+  });
+
+  it('enters cooldown on HTTP 429 and resumes after cooldown expires', async () => {
+    const originalKey = env.geminiApiKey;
+    env.geminiApiKey = 'test-gemini-key';
+    resetGeminiCooldown();
+
+    let calls = 0;
+    try {
+      const first = await callGemini({
+        prompt: 'test',
+        now: 10_000,
+        cooldownMs: 30_000,
+        fetchImpl: async () => {
+          calls += 1;
+          return { ok: false, status: 429 };
+        },
+      });
+      assert.equal(first, null);
+      assert.equal(calls, 1);
+      assert.equal(isGeminiInCooldown(15_000), true);
+
+      // During cooldown, fetchImpl must not be called
+      const skipped = await callGemini({
+        prompt: 'test',
+        now: 20_000,
+        cooldownMs: 30_000,
+        fetchImpl: async () => {
+          calls += 1;
+          return { ok: true, status: 200, json: async () => ({}) };
+        },
+      });
+      assert.equal(skipped, null);
+      assert.equal(calls, 1);
+
+      // After cooldown expires, Gemini is attempted again
+      assert.equal(isGeminiInCooldown(41_000), false);
+      const resumed = await callGemini({
+        prompt: 'test',
+        now: 41_000,
+        cooldownMs: 30_000,
+        fetchImpl: async () => {
+          calls += 1;
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              candidates: [{ content: { parts: [{ text: 'Back online' }] } }],
+            }),
+          };
+        },
+      });
+      assert.equal(resumed, 'Back online');
+      assert.equal(calls, 2);
+    } finally {
+      env.geminiApiKey = originalKey;
+      resetGeminiCooldown();
     }
   });
 
@@ -76,14 +200,29 @@ describe('AI Commentary & Ask the Match (unit)', () => {
       recentBallsCount: 30,
     };
 
-    assert.ok(buildDeterministicAnswer('What is the current run rate?', ctx).includes('9.60'));
-    assert.ok(buildDeterministicAnswer('How many wickets have fallen?', ctx).includes('2 wickets'));
-    assert.ok(buildDeterministicAnswer('Who is performing best?', ctx).includes('V. Kohli'));
-    assert.ok(
-      buildDeterministicAnswer('What is the weather forecast tomorrow?', ctx).includes(
-        'not available'
-      )
-    );
+    const rr = buildDeterministicAnswer('What is the current run rate?', ctx);
+    assert.equal(rr.category, 'Live Match Data');
+    assert.ok(rr.answer.includes('9.60'));
+
+    const wickets = buildDeterministicAnswer('How many wickets have fallen?', ctx);
+    assert.equal(wickets.category, 'Live Match Data');
+    assert.ok(wickets.answer.includes('2 wickets'));
+
+    const best = buildDeterministicAnswer('Who is performing best?', ctx);
+    assert.equal(best.category, 'Live Match Data');
+    assert.ok(best.answer.includes('V. Kohli'));
+
+    const noBall = buildDeterministicAnswer('What is a no-ball?', ctx);
+    assert.equal(noBall.category, 'Cricket Knowledge');
+    assert.ok(noBall.answer.toLowerCase().includes('free hit'));
+
+    const analysis = buildDeterministicAnswer('Why is the batting team struggling?', ctx);
+    assert.equal(analysis.category, 'Match Analysis');
+    assert.ok(analysis.answer.includes('48/2'));
+
+    const guardrail = buildDeterministicAnswer('What is the weather forecast tomorrow?', ctx);
+    assert.equal(guardrail.category, 'Guardrail');
+    assert.ok(guardrail.answer.includes('not available'));
   });
 
   it('enforces Ask the Match rate limit per user per match', () => {

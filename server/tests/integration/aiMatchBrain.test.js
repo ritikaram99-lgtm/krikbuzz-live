@@ -9,7 +9,13 @@ import { hashPassword } from '../../src/utils/password.js';
 import { signToken } from '../../src/utils/jwt.js';
 import { recordDelivery } from '../../src/services/matchService.js';
 import { generateAndPersistCommentary } from '../../src/services/commentaryService.js';
-import { generateInningsSummary } from '../../src/services/inningsSummaryService.js';
+import {
+  generateInningsSummary,
+  resetInningsSummaryCache,
+} from '../../src/services/inningsSummaryService.js';
+import { askMatchQuestion, resetAskRuleCache } from '../../src/services/askMatchService.js';
+import { resetGeminiCooldown } from '../../src/services/geminiClient.js';
+import { env } from '../../src/config/env.js';
 import { resetAskRateLimits } from '../../src/utils/rateLimiter.js';
 import { createMatchWebSocketServer } from '../../src/ws/wsServer.js';
 
@@ -140,7 +146,15 @@ describe('AI Commentary & Ask the Match (integration)', () => {
     assert.equal(okRes.body.contextSummary.runRate, 36);
     assert.equal(okRes.body.contextSummary.score, '6/0');
 
-    for (let i = 0; i < 4; i += 1) {
+    const ruleRes = await request(baseUrl)
+      .post(`/api/matches/${TEST_MATCH_ID}/ask`)
+      .set('Authorization', `Bearer ${fanToken}`)
+      .send({ question: 'What is a no-ball?' });
+    assert.equal(ruleRes.status, 200);
+    assert.equal(ruleRes.body.category, 'Cricket Knowledge');
+    assert.ok(ruleRes.body.answer.toLowerCase().includes('no-ball'));
+
+    for (let i = 0; i < 3; i += 1) {
       const r = await request(baseUrl)
         .post(`/api/matches/${TEST_MATCH_ID}/ask`)
         .set('Authorization', `Bearer ${fanToken}`)
@@ -155,18 +169,127 @@ describe('AI Commentary & Ask the Match (integration)', () => {
     assert.equal(limited.status, 429);
   });
 
-  it('generates and exposes a 3-highlight innings summary via GET /summary', async () => {
+  it('generates and exposes a 3-highlight innings summary via GET /summary once per innings', async () => {
+    resetInningsSummaryCache();
+    let summaryFetchCalls = 0;
     const match = await prisma.match.findUnique({ where: { id: TEST_MATCH_ID } });
     const summary = await generateInningsSummary(match, {
       fetchImpl: async () => {
+        summaryFetchCalls += 1;
         throw new Error('Fallback test');
       },
     });
     assert.ok(summary);
     assert.equal(summary.highlights.length, 3);
 
+    // Second call for same match/cycle/innings must return cached summary without calling Gemini again
+    const callsAfterFirst = summaryFetchCalls;
+    const duplicate = await generateInningsSummary(match, {
+      fetchImpl: async () => {
+        summaryFetchCalls += 1;
+        return { ok: true, status: 200, json: async () => ({}) };
+      },
+    });
+    assert.equal(duplicate.summary, summary.summary);
+    assert.equal(summaryFetchCalls, callsAfterFirst);
+
     const res = await request(baseUrl).get(`/api/matches/${TEST_MATCH_ID}/summary`);
     assert.equal(res.status, 200);
     assert.equal(res.body.summary.highlights.length, 3);
+  });
+
+  it('caches safe cricket-rule answers in Ask AI while never caching dynamic live match stats', async () => {
+    resetAskRateLimits();
+    resetAskRuleCache();
+    resetGeminiCooldown();
+
+    const originalKey = env.geminiApiKey;
+    env.geminiApiKey = 'test-gemini-key';
+    let calls = 0;
+
+    try {
+      const mockFetch = async () => {
+        calls += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        category: 'Cricket Knowledge',
+                        answer: 'A free hit follows a foot no-ball.',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        };
+      };
+
+      const r1 = await askMatchQuestion({
+        matchId: TEST_MATCH_ID,
+        userId: 'cache-test-user',
+        question: 'What is a free hit?',
+        fetchImpl: mockFetch,
+      });
+      const r2 = await askMatchQuestion({
+        matchId: TEST_MATCH_ID,
+        userId: 'cache-test-user',
+        question: 'What is a free hit?',
+        fetchImpl: mockFetch,
+      });
+      assert.equal(r1.source, 'gemini');
+      assert.equal(r2.source, 'gemini');
+      assert.equal(calls, 1);
+
+      // Live match data questions must NOT be cached
+      const liveFetch = async () => {
+        calls += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        category: 'Live Match Data',
+                        answer: 'Score is 6/0.',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        };
+      };
+
+      await askMatchQuestion({
+        matchId: TEST_MATCH_ID,
+        userId: 'cache-test-user',
+        question: 'What is the current score?',
+        fetchImpl: liveFetch,
+      });
+      await askMatchQuestion({
+        matchId: TEST_MATCH_ID,
+        userId: 'cache-test-user',
+        question: 'What is the current score?',
+        fetchImpl: liveFetch,
+      });
+      assert.equal(calls, 3);
+    } finally {
+      env.geminiApiKey = originalKey;
+      resetAskRuleCache();
+      resetGeminiCooldown();
+    }
   });
 });

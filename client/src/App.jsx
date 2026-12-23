@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import AppLayout from './components/AppLayout.jsx';
+import FloatingCricketAI from './components/FloatingCricketAI.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import MatchCentrePage from './pages/MatchCentrePage.jsx';
 import PredictionsPage from './pages/PredictionsPage.jsx';
@@ -38,6 +39,8 @@ export default function App() {
           />
         )}
       </AppLayout>
+
+      <FloatingCricketAI matchId={selectedMatchId} />
     </AuthProvider>
   );
 }

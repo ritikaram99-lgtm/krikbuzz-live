@@ -4,7 +4,6 @@ import LiveScoreboard from '../components/LiveScoreboard.jsx';
 import MatchStats from '../components/MatchStats.jsx';
 import BallFeed from '../components/BallFeed.jsx';
 import AiCommentaryPanel from '../components/AiCommentaryPanel.jsx';
-import AskMatchPanel from '../components/AskMatchPanel.jsx';
 import { EmptyState, ErrorBanner, SkeletonBlock } from '../components/ui.jsx';
 import { useMatchSocket } from '../hooks/useMatchSocket.js';
 import { fetchInningsSummary, fetchMatchCommentary } from '../services/aiApi.js';
@@ -31,6 +30,21 @@ export default function MatchCentrePage({
   const [pushEnabled, setPushEnabled] = useState(
     () => typeof Notification !== 'undefined' && Notification.permission === 'granted'
   );
+  const [highlightedSeq, setHighlightedSeq] = useState(null);
+  const highlightTimerRef = useRef(null);
+
+  useEffect(
+    () => () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    },
+    []
+  );
+
+  function handleSelectRecentBall(seq) {
+    setHighlightedSeq(seq);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => setHighlightedSeq(null), 1500);
+  }
   const [commentaryLoading, setCommentaryLoading] = useState(false);
   const [commentaryError, setCommentaryError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -319,9 +333,13 @@ export default function MatchCentrePage({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-6 space-y-5">
           <LiveScoreboard match={match} burstBall={burstBall} />
-          <MatchStats balls={balls} lastSequence={match.scoreboard?.lastSequence || 0} />
+          <MatchStats
+            balls={balls}
+            lastSequence={match.scoreboard?.lastSequence || 0}
+            onSelectBall={handleSelectRecentBall}
+          />
           <AiCommentaryPanel
             items={commentary}
             inningsSummary={inningsSummary}
@@ -331,9 +349,14 @@ export default function MatchCentrePage({
           />
         </div>
 
-        <div className="lg:col-span-5 space-y-5">
-          <BallFeed balls={balls} />
-          <AskMatchPanel matchId={match.id} />
+        <div className="lg:col-span-6 space-y-5">
+          <BallFeed
+            balls={balls}
+            commentaryItems={commentary}
+            connectionState={connectionState}
+            runRate={match.scoreboard?.runRate}
+            highlightedSeq={highlightedSeq}
+          />
         </div>
       </div>
     </div>

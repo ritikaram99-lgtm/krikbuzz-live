@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 
 /**
@@ -11,7 +12,11 @@ import { prisma } from '../config/prisma.js';
  * Only non-deleted users with SCORED predictions are included, and private
  * fields (email, passwordHash) are never selected.
  */
-export async function getLeaderboard({ limit = 20, offset = 0 } = {}) {
+export async function getLeaderboard({ limit = 20, offset = 0, matchId = null } = {}) {
+  const matchFilter = matchId
+    ? Prisma.sql`AND p."matchId" = ${matchId}`
+    : Prisma.empty;
+
   const rows = await prisma.$queryRaw`
     SELECT
       u."id" AS "userId",
@@ -22,6 +27,7 @@ export async function getLeaderboard({ limit = 20, offset = 0 } = {}) {
     FROM "Prediction" p
     INNER JOIN "User" u ON u."id" = p."userId"
     WHERE p."status" = 'SCORED'
+      ${matchFilter}
     GROUP BY u."id", u."name"
     ORDER BY
       "totalPoints" DESC,
@@ -37,6 +43,7 @@ export async function getLeaderboard({ limit = 20, offset = 0 } = {}) {
     FROM "Prediction" p
     INNER JOIN "User" u ON u."id" = p."userId"
     WHERE p."status" = 'SCORED'
+      ${matchFilter}
   `;
 
   const total = countResult[0]?.total ?? 0;

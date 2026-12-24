@@ -5,7 +5,9 @@ import {
   getMatchCommentary,
   getMatchSummary,
   getMatches,
+  simulateMatchDelivery,
 } from '../controllers/matchController.js';
+import { getMatchLeaderboard } from '../controllers/leaderboardController.js';
 import { createPrediction, getMyPredictions } from '../controllers/predictionController.js';
 import { getChatMessages, postChatMessage } from '../controllers/chatController.js';
 import { askMatch } from '../controllers/askMatchController.js';
@@ -19,6 +21,8 @@ router.get('/:id', getMatch);
 router.get('/:id/balls', getMatchBalls);
 router.get('/:id/commentary', getMatchCommentary);
 router.get('/:id/summary', getMatchSummary);
+router.get('/:id/leaderboard', getMatchLeaderboard);
+router.post('/:id/simulate', authenticate, authorize('ADMIN'), simulateMatchDelivery);
 
 router.post('/:id/predictions', authenticate, authorize('FAN'), createPrediction);
 router.get('/:id/predictions', authenticate, getMyPredictions);

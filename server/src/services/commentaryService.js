@@ -1,10 +1,11 @@
+import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { callGemini, hasGeminiConfigured } from './geminiClient.js';
 
 const inFlightCommentary = new Set();
 const lastAiCommentaryAtByMatch = new Map();
-const DEFAULT_COMMENTARY_COOLDOWN_MS = 15_000;
+const DEFAULT_COMMENTARY_COOLDOWN_MS = env.geminiCommentaryCooldownMs;
 
 /**
  * Reset per-match commentary cooldown state (for tests).
@@ -143,6 +144,7 @@ export async function generateCommentaryForBall(
     temperature: 0.4,
     fetchImpl,
     context: 'commentary',
+    matchId: match?.id || ball.matchId || null,
     now,
   });
 

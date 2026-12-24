@@ -1,7 +1,10 @@
+import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import * as matchService from '../services/matchService.js';
 import * as commentaryService from '../services/commentaryService.js';
 import * as inningsSummaryService from '../services/inningsSummaryService.js';
+import { formatMatchScoreboard } from '../services/scoringService.js';
+import { simulateSingleDelivery } from '../services/simulatorService.js';
 
 /**
  * GET /api/matches
@@ -76,6 +79,40 @@ export async function getMatchSummary(req, res, next) {
   try {
     const summary = await inningsSummaryService.getLatestInningsSummary(req.params.id);
     res.status(200).json({ matchId: req.params.id, summary });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/matches/:id/simulate (ADMIN only)
+ * Generate and broadcast exactly one delivery without starting a background simulator loop.
+ */
+export async function simulateMatchDelivery(req, res, next) {
+  try {
+    const matchId = req.params.id;
+    const existing = await prisma.match.findUnique({
+      where: { id: matchId },
+      select: { id: true, status: true },
+    });
+
+    if (!existing) {
+      throw new AppError(`Match not found: ${matchId}`, 404);
+    }
+
+    if (existing.status !== 'LIVE') {
+      throw new AppError(`Match ${matchId} is not LIVE (status: ${existing.status})`, 409);
+    }
+
+    const committed = await simulateSingleDelivery(matchId);
+    if (!committed) {
+      throw new AppError(`Unable to simulate delivery for match: ${matchId}`, 409);
+    }
+
+    res.status(201).json({
+      ball: committed.ball,
+      match: formatMatchScoreboard(committed.match),
+    });
   } catch (err) {
     next(err);
   }

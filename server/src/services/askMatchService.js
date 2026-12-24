@@ -352,6 +352,7 @@ export async function askMatchQuestion({
       temperature: 0.2,
       fetchImpl,
       context: 'ask-match',
+      matchId,
     });
 
     const parsed = parseGeminiAskJson(aiResponse);

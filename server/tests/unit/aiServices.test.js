@@ -9,9 +9,11 @@ import {
 } from '../../src/services/commentaryService.js';
 import {
   callGemini,
+  getGeminiStatus,
   isGeminiInCooldown,
   resetGeminiCooldown,
 } from '../../src/services/geminiClient.js';
+import { moderateMessage } from '../../src/services/moderationService.js';
 import { buildDeterministicAnswer } from '../../src/services/askMatchService.js';
 import { buildDeterministicInningsSummary } from '../../src/services/inningsSummaryService.js';
 import { checkAskRateLimit, resetAskRateLimits } from '../../src/utils/rateLimiter.js';
@@ -171,6 +173,84 @@ describe('AI Commentary & Ask the Match (unit)', () => {
       });
       assert.equal(resumed, 'Back online');
       assert.equal(calls, 2);
+    } finally {
+      env.geminiApiKey = originalKey;
+      resetGeminiCooldown();
+    }
+  });
+
+  it('enforces per-match and global AI request budgets and tracks non-secret metrics', async () => {
+    const originalKey = env.geminiApiKey;
+    env.geminiApiKey = 'test-gemini-key';
+    resetGeminiCooldown();
+
+    let calls = 0;
+    const okFetch = async () => {
+      calls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'Budget OK' }] } }],
+        }),
+      };
+    };
+
+    try {
+      const r1 = await callGemini({
+        prompt: 'p1',
+        matchId: 'm1',
+        now: 100_000,
+        matchBudgetPerMin: 1,
+        globalBudgetPerMin: 2,
+        fetchImpl: okFetch,
+      });
+      // Second call for same match m1 must be skipped by per-match budget
+      const r2 = await callGemini({
+        prompt: 'p2',
+        matchId: 'm1',
+        now: 101_000,
+        matchBudgetPerMin: 1,
+        globalBudgetPerMin: 2,
+        fetchImpl: okFetch,
+      });
+      // Another match m2 can use remaining global budget
+      const r3 = await callGemini({
+        prompt: 'p3',
+        matchId: 'm2',
+        now: 102_000,
+        matchBudgetPerMin: 1,
+        globalBudgetPerMin: 2,
+        fetchImpl: okFetch,
+      });
+      // Third match m3 is skipped by global budget (2/min reached)
+      const r4 = await callGemini({
+        prompt: 'p4',
+        matchId: 'm3',
+        now: 103_000,
+        matchBudgetPerMin: 1,
+        globalBudgetPerMin: 2,
+        fetchImpl: okFetch,
+      });
+
+      assert.equal(r1, 'Budget OK');
+      assert.equal(r2, null);
+      assert.equal(r3, 'Budget OK');
+      assert.equal(r4, null);
+      assert.equal(calls, 2);
+
+      const status = getGeminiStatus(103_500);
+      assert.equal(status.metrics.attempted, 2);
+      assert.equal(status.metrics.succeeded, 2);
+      assert.equal(status.metrics.budgetSkipped, 2);
+      assert.equal(status.metrics.fallback, 2);
+
+      // Moderation still blocks abusive content via fallback even when Gemini is unavailable
+      const mod = await moderateMessage('kill yourself', {
+        fetchImpl: async () => ({ ok: false, status: 429 }),
+      });
+      assert.equal(mod.allowed, false);
+      assert.equal(mod.source, 'fallback');
     } finally {
       env.geminiApiKey = originalKey;
       resetGeminiCooldown();

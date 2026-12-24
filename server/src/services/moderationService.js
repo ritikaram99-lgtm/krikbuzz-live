@@ -74,6 +74,7 @@ export async function moderateMessage(text, { fetchImpl = globalThis.fetch } = {
     responseMimeType: 'application/json',
     temperature: 0,
     fetchImpl,
+    context: 'moderation',
   });
 
   const parsed = parseGeminiModerationJson(candidateText);

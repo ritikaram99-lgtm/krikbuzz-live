@@ -306,4 +306,24 @@ describe('Over Predictions & Leaderboard (integration)', () => {
       .send({ innings: 1, over: 3, bucket: '6-10' });
     assert.equal(lockedCycle2.status, 409);
   });
+
+  it('serves match-scoped leaderboard at GET /api/matches/:id/leaderboard and 404 for unknown match', async () => {
+    const matchBoard = await request(app).get(
+      `/api/matches/${TEST_MATCH_ID}/leaderboard?limit=10&offset=0`
+    );
+    assert.equal(matchBoard.status, 200);
+    assert.ok(Array.isArray(matchBoard.body.entries));
+    assert.equal(matchBoard.body.entries.length, 3);
+    assert.deepEqual(
+      matchBoard.body.entries.map((e) => e.totalPoints),
+      [10, 3, 0]
+    );
+    assert.equal(matchBoard.body.entries[0].email, undefined);
+    assert.equal(matchBoard.body.entries[0].passwordHash, undefined);
+
+    const missingMatch = await request(app).get(
+      '/api/matches/non-existent-match-id/leaderboard'
+    );
+    assert.equal(missingMatch.status, 404);
+  });
 });

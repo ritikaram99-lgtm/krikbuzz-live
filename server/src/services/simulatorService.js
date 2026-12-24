@@ -52,6 +52,15 @@ const OUTCOME_PATTERN = [
 ];
 
 const activeSimulators = new Map();
+let ballCommittedHandler = () => {};
+
+/**
+ * Register a callback invoked whenever a simulated delivery commits
+ * (used by both the background simulator and POST /api/matches/:id/simulate).
+ */
+export function setBallCommittedHandler(fn) {
+  ballCommittedHandler = typeof fn === 'function' ? fn : () => {};
+}
 
 /**
  * Deterministic delivery generator based on the next sequence number.
@@ -135,7 +144,7 @@ export function buildNextDelivery(match) {
 /**
  * Execute a single simulation step: persist to PostgreSQL first, then invoke onBallCommitted.
  */
-export async function simulateSingleDelivery(matchId, onBallCommitted) {
+export async function simulateSingleDelivery(matchId, onBallCommitted = ballCommittedHandler) {
   const match = await prisma.match.findUnique({
     where: { id: matchId },
   });
@@ -161,7 +170,7 @@ export async function simulateSingleDelivery(matchId, onBallCommitted) {
 export async function startSimulator({
   matchId = DEMO_MATCH_ID,
   intervalMs = 3000,
-  onBallCommitted,
+  onBallCommitted = ballCommittedHandler,
 } = {}) {
   if (activeSimulators.has(matchId)) {
     return activeSimulators.get(matchId);

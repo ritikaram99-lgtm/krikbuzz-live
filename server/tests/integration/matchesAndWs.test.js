@@ -7,10 +7,13 @@ import app from '../../src/app.js';
 import { prisma } from '../../src/config/prisma.js';
 import { DEMO_MATCH_ID, ensureDemoMatch } from '../../src/services/matchService.js';
 import {
+  setBallCommittedHandler,
   simulateSingleDelivery,
   startSimulator,
   stopAllSimulators,
 } from '../../src/services/simulatorService.js';
+import { hashPassword } from '../../src/utils/password.js';
+import { signToken } from '../../src/utils/jwt.js';
 import { createMatchWebSocketServer } from '../../src/ws/wsServer.js';
 
 const TEST_MATCH_ID = 'test-sim-match';
@@ -190,5 +193,73 @@ describe('Matches REST API, Simulator & WebSocket Replay (integration)', () => {
       ws.on('close', (code) => resolve(code));
     });
     assert.equal(badSinceCode, 1008);
+  });
+
+  it('POST /api/matches/:id/simulate enforces ADMIN auth, persists 1 delivery, and broadcasts to WS', async () => {
+    const emailDomain = '@sim-endpoint-test.local';
+    await prisma.user.deleteMany({ where: { email: { endsWith: emailDomain } } });
+
+    const [fanUser, adminUser] = await Promise.all([
+      prisma.user.create({
+        data: {
+          name: 'Sim Fan',
+          email: `fan${emailDomain}`,
+          passwordHash: await hashPassword('Password123!'),
+          role: 'FAN',
+        },
+      }),
+      prisma.user.create({
+        data: {
+          name: 'Sim Admin',
+          email: `admin${emailDomain}`,
+          passwordHash: await hashPassword('Password123!'),
+          role: 'ADMIN',
+        },
+      }),
+    ]);
+
+    const fanToken = signToken(fanUser);
+    const adminToken = signToken(adminUser);
+
+    try {
+      const unauthRes = await request(baseUrl).post(`/api/matches/${TEST_MATCH_ID}/simulate`);
+      assert.equal(unauthRes.status, 401);
+
+      const fanRes = await request(baseUrl)
+        .post(`/api/matches/${TEST_MATCH_ID}/simulate`)
+        .set('Authorization', `Bearer ${fanToken}`);
+      assert.equal(fanRes.status, 403);
+
+      const missingRes = await request(baseUrl)
+        .post('/api/matches/unknown-match-xyz/simulate')
+        .set('Authorization', `Bearer ${adminToken}`);
+      assert.equal(missingRes.status, 404);
+
+      setBallCommittedHandler((ball) => {
+        wsServer.broadcastBall(ball.matchId, ball);
+      });
+
+      const beforeMatch = await prisma.match.findUnique({ where: { id: TEST_MATCH_ID } });
+      const { ws, messages } = await connectWs(
+        `${wsBaseUrl}?matchId=${TEST_MATCH_ID}&since=${beforeMatch.lastSequence}`
+      );
+
+      const adminRes = await request(baseUrl)
+        .post(`/api/matches/${TEST_MATCH_ID}/simulate`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      assert.equal(adminRes.status, 201);
+      assert.equal(adminRes.body.ball.sequenceNumber, beforeMatch.lastSequence + 1);
+      assert.equal(adminRes.body.match.scoreboard.lastSequence, beforeMatch.lastSequence + 1);
+
+      await waitForCondition(() => messages.length >= 1);
+      ws.close();
+
+      assert.equal(messages.length, 1);
+      assert.equal(messages[0].type, 'ball');
+      assert.equal(messages[0].seq, beforeMatch.lastSequence + 1);
+    } finally {
+      setBallCommittedHandler(() => {});
+      await prisma.user.deleteMany({ where: { email: { endsWith: emailDomain } } });
+    }
   });
 });

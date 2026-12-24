@@ -112,6 +112,7 @@ export async function generateInningsSummary(
         temperature: 0.3,
         fetchImpl,
         context: 'innings-summary',
+        matchId: match.id,
       });
 
       if (raw) {

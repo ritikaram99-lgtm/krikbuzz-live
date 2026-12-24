@@ -19,4 +19,8 @@ export const env = {
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
   geminiTimeoutMs: Number(process.env.GEMINI_TIMEOUT_MS) || 3000,
+  geminiQuotaCooldownMs: Number(process.env.GEMINI_QUOTA_COOLDOWN_MS) || 60000,
+  geminiCommentaryCooldownMs: Number(process.env.GEMINI_COMMENTARY_COOLDOWN_MS) || 15000,
+  geminiGlobalBudgetPerMin: Number(process.env.GEMINI_GLOBAL_BUDGET_PER_MIN) || 12,
+  geminiMatchBudgetPerMin: Number(process.env.GEMINI_MATCH_BUDGET_PER_MIN) || 8,
 };

@@ -88,7 +88,7 @@ export default function AppLayout({
       {/* Decorative Floating Cricket Stickers (Background Atmosphere) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
         <svg
-          className="hidden md:block absolute top-24 right-8 w-16 h-16 opacity-25 animate-float-slow"
+          className="hidden md:block absolute top-24 right-8 w-16 h-16 opacity-25"
           viewBox="0 0 64 64"
           fill="none"
         >
@@ -111,8 +111,7 @@ export default function AppLayout({
         </svg>
 
         <svg
-          className="hidden lg:block absolute bottom-16 left-6 w-20 h-20 opacity-20 animate-float-slow"
-          style={{ animationDelay: '1.8s' }}
+          className="hidden lg:block absolute bottom-16 left-6 w-20 h-20 opacity-20"
           viewBox="0 0 80 80"
           fill="none"
         >
@@ -146,7 +145,7 @@ export default function AppLayout({
       </div>
 
       {/* Top Navigation Header */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+      <header className="sticky top-0 z-40 bg-white/95 md:bg-white/90 md:backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div className="mx-auto max-w-7xl px-3 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <button
@@ -270,7 +269,7 @@ export default function AppLayout({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 shadow-[0_-6px_20px_rgba(15,23,42,0.06)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/98 border-t border-slate-200 px-2 py-1.5 shadow-[0_-6px_20px_rgba(15,23,42,0.06)]"
       >
         <div className="grid grid-cols-4 gap-1">
           {NAV_ITEMS.map((item) => {

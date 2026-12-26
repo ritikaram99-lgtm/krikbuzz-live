@@ -31,7 +31,7 @@ export default function LiveScoreboard({ match, burstBall = null }) {
       <ScoreBurstStage burstBall={burstBall} />
 
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-extrabold tracking-wide uppercase">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/18 md:bg-white/15 md:backdrop-blur-md border border-white/20 text-xs font-extrabold tracking-wide uppercase">
           <span className="w-2 h-2 rounded-full bg-[#B8F135] animate-pulse" />
           {battingTeam} Batting
         </div>
@@ -59,7 +59,7 @@ export default function LiveScoreboard({ match, burstBall = null }) {
         </div>
 
         {/* Stat Glass Pills */}
-        <div className="grid grid-cols-3 gap-2 bg-white/12 backdrop-blur-md p-2.5 rounded-2xl border border-white/20">
+        <div className="grid grid-cols-3 gap-2 bg-white/16 md:bg-white/12 md:backdrop-blur-md p-2.5 rounded-2xl border border-white/20">
           <div className="px-2 py-1 text-center">
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-200">
               Run Rate

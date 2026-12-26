@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { formatBallOverNotation, getBallBadge } from '../utils/cricketFormatters.js';
 import { BroadcastCard } from './ui.jsx';
 
+const MAX_RENDERED_BALLS = 80;
+
 const MINI_CHIP_STYLES = {
   six: 'bg-gradient-to-br from-emerald-500 to-[#B8F135] text-slate-950 border-emerald-400',
   four: 'bg-[#5B3DF5] text-white border-indigo-500',
@@ -71,9 +73,11 @@ export default function BallFeed({
     return map;
   }, [commentaryItems]);
 
+  const visibleBalls = useMemo(() => balls.slice(0, MAX_RENDERED_BALLS), [balls]);
+
   const milestoneBySeq = useMemo(() => {
     const map = new Map();
-    const chronological = [...balls].sort((a, b) => a.sequenceNumber - b.sequenceNumber);
+    const chronological = [...visibleBalls].sort((a, b) => a.sequenceNumber - b.sequenceNumber);
     const runningTotals = new Map();
 
     for (const b of chronological) {
@@ -86,11 +90,11 @@ export default function BallFeed({
       }
     }
     return map;
-  }, [balls]);
+  }, [visibleBalls]);
 
   const overGroups = useMemo(() => {
     const groups = new Map();
-    for (const ball of balls) {
+    for (const ball of visibleBalls) {
       const key = `${ball.cycle ?? 1}-${ball.innings}-${ball.over}`;
       if (!groups.has(key)) {
         groups.set(key, {
@@ -103,7 +107,7 @@ export default function BallFeed({
       groups.get(key).balls.push(ball);
     }
     return Array.from(groups.values());
-  }, [balls]);
+  }, [visibleBalls]);
 
   const latestSeq = balls[0]?.sequenceNumber || 0;
   const isLive = connectionState === 'connected';
@@ -120,7 +124,7 @@ export default function BallFeed({
               Live Ball-by-Ball Timeline
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isLive ? 'bg-[#10B981] animate-ping' : 'bg-amber-500'
+                  isLive ? 'bg-[#10B981] animate-pulse' : 'bg-amber-500'
                 }`}
               />
             </h2>

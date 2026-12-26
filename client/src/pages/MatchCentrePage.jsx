@@ -92,9 +92,11 @@ export default function MatchCentrePage({
           onLiveStatusChange(target.status === 'LIVE');
         }
 
+        const initialSince = Math.max(0, (target.scoreboard?.lastSequence || 0) - 120);
+
         const [matchDetails, historyBalls, commentaryRes, summaryRes] = await Promise.all([
           fetchMatchById(target.id),
-          fetchAllBallsSince(target.id, 0),
+          fetchAllBallsSince(target.id, initialSince),
           fetchMatchCommentary(target.id, 15).catch((cErr) => {
             setCommentaryError(cErr?.message || 'Failed to load commentary');
             return { commentary: [] };
@@ -202,7 +204,7 @@ export default function MatchCentrePage({
       lastSeqRef.current = ball.sequenceNumber;
     }
 
-    setBalls((prev) => [ball, ...prev]);
+    setBalls((prev) => [ball, ...prev].slice(0, 150));
     setBurstBall(ball);
 
     if (ball.isWicket) {

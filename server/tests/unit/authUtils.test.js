@@ -8,6 +8,7 @@ import {
   validateSignupInput,
 } from '../../src/utils/validation.js';
 import { authorize } from '../../src/middleware/authorize.js';
+import { resolveSeedAdminPassword } from '../../prisma/seed.js';
 
 describe('Auth utilities (unit)', () => {
   it('hashes and verifies passwords with bcrypt', async () => {
@@ -70,5 +71,22 @@ describe('Auth utilities (unit)', () => {
       allowedErr = err;
     });
     assert.equal(allowedErr, undefined);
+  });
+
+  it('resolveSeedAdminPassword rejects missing, placeholder, short, or >72-byte passwords', () => {
+    assert.throws(() => resolveSeedAdminPassword({}), /SEED_ADMIN_PASSWORD is required/);
+    assert.throws(
+      () => resolveSeedAdminPassword({ SEED_ADMIN_PASSWORD: 'replace_with_strong_admin_password' }),
+      /placeholder/
+    );
+    assert.throws(() => resolveSeedAdminPassword({ SEED_ADMIN_PASSWORD: 'short' }), /at least 8/);
+    assert.throws(
+      () => resolveSeedAdminPassword({ SEED_ADMIN_PASSWORD: 'a'.repeat(73) }),
+      /72 UTF-8 bytes/
+    );
+    assert.equal(
+      resolveSeedAdminPassword({ SEED_ADMIN_PASSWORD: 'ValidStrongAdminPass!2026' }),
+      'ValidStrongAdminPass!2026'
+    );
   });
 });

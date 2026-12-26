@@ -124,7 +124,7 @@ describe('Auth API & RBAC (integration)', () => {
       data: {
         name: 'Match Admin',
         email: `admin${TEST_EMAIL_DOMAIN}`,
-        passwordHash: await hashPassword('AdminPass2026!'),
+        passwordHash: await hashPassword('TestAdminPass#2026'),
         role: 'ADMIN',
       },
     });
@@ -178,7 +178,7 @@ describe('Auth API & RBAC (integration)', () => {
       data: {
         name: 'Demoted Admin',
         email: `demoted${TEST_EMAIL_DOMAIN}`,
-        passwordHash: await hashPassword('AdminPass2026!'),
+        passwordHash: await hashPassword('TestAdminPass#2026'),
         role: 'ADMIN',
       },
     });

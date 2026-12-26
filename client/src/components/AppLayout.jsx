@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { StatusBadge } from './ui.jsx';
 
@@ -26,6 +27,37 @@ export default function AppLayout({
   children,
 }) {
   const { isAuthenticated, user, logout } = useAuth();
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    function handleBeforeInstall(event) {
+      event.preventDefault();
+      setInstallPrompt(event);
+    }
+
+    function handleInstalled() {
+      setInstallPrompt(null);
+    }
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
+  }, []);
+
+  async function handleInstallClick() {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      await installPrompt.userChoice;
+    } catch {
+      // Ignore install prompt cancellation
+    } finally {
+      setInstallPrompt(null);
+    }
+  }
 
   function handleNavClick(item) {
     if (typeof onTabChange !== 'function') return;
@@ -166,6 +198,17 @@ export default function AppLayout({
 
           {/* User Profile Chip / Sign In Hint */}
           <div className="flex items-center gap-2 shrink-0">
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className="btn-tactile rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 text-xs font-extrabold text-[#5B3DF5] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#5B3DF5]"
+              >
+                <span aria-hidden="true">📲 </span>
+                <span className="hidden sm:inline">Install App</span>
+                <span className="sm:hidden">Install</span>
+              </button>
+            )}
             {isAuthenticated && user ? (
               <div className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/90 shadow-xs">
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 text-white font-display font-bold text-xs sm:text-sm flex items-center justify-center ring-2 ring-white">

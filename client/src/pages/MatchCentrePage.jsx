@@ -13,6 +13,10 @@ import {
   fetchMatches,
 } from '../services/matchApi.js';
 import { calculateRunRate, formatOvers } from '../utils/cricketFormatters.js';
+import {
+  loadOfflineScoreboard,
+  saveOfflineScoreboard,
+} from '../utils/offlineScoreboardCache.js';
 
 export default function MatchCentrePage({
   preferredMatchId = null,
@@ -47,6 +51,10 @@ export default function MatchCentrePage({
   }
   const [commentaryLoading, setCommentaryLoading] = useState(false);
   const [commentaryError, setCommentaryError] = useState('');
+  const [isOnline, setIsOnline] = useState(
+    () => (typeof navigator !== 'undefined' ? navigator.onLine : true)
+  );
+  const [offlineCacheInfo, setOfflineCacheInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -126,8 +134,24 @@ export default function MatchCentrePage({
 
         setMatch(matchDetails);
         setBalls([...dedupedAsc].reverse());
+        setOfflineCacheInfo(null);
+        saveOfflineScoreboard({
+          match: matchDetails,
+          balls: [...dedupedAsc].reverse(),
+        });
       } catch (err) {
-        setError(err?.message || 'Failed to load live match data');
+        const cached = loadOfflineScoreboard(requestedId);
+        if (cached) {
+          setMatches([cached.match]);
+          setSelectedMatchId(cached.match.id);
+          setMatch(cached.match);
+          setBalls(cached.balls || []);
+          setOfflineCacheInfo({ cachedAt: cached.cachedAt });
+          setError('');
+          if (typeof onLiveStatusChange === 'function') onLiveStatusChange(false);
+        } else {
+          setError(err?.message || 'Failed to load live match data');
+        }
       } finally {
         setLoading(false);
       }
@@ -138,6 +162,31 @@ export default function MatchCentrePage({
   useEffect(() => {
     loadInitialData(preferredMatchId);
   }, [loadInitialData, preferredMatchId]);
+
+  useEffect(() => {
+    function handleOnline() {
+      setIsOnline(true);
+      loadInitialData(selectedMatchId);
+    }
+
+    function handleOffline() {
+      setIsOnline(false);
+      const cached = loadOfflineScoreboard(selectedMatchId);
+      if (cached) {
+        setOfflineCacheInfo({ cachedAt: cached.cachedAt });
+      }
+      if (typeof onLiveStatusChange === 'function') {
+        onLiveStatusChange(false);
+      }
+    }
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [loadInitialData, onLiveStatusChange, selectedMatchId]);
 
   const handleIncomingBall = useCallback((ball) => {
     if (!ball || typeof ball.sequenceNumber !== 'number') {
@@ -194,7 +243,7 @@ export default function MatchCentrePage({
       const nextLegal = baseLegal + (ball.isLegal ? 1 : 0);
       const nextExtras = baseExtras + (ball.extras || 0);
 
-      return {
+      const updatedMatch = {
         ...prevMatch,
         scoreboard: {
           ...prevBoard,
@@ -210,6 +259,8 @@ export default function MatchCentrePage({
           bowler: ball.bowler,
         },
       };
+      saveOfflineScoreboard({ match: updatedMatch });
+      return updatedMatch;
     });
   }, []);
 
@@ -232,7 +283,7 @@ export default function MatchCentrePage({
 
   const { connectionState, reconnectAttempt, reconnectNow } = useMatchSocket({
     matchId: selectedMatchId,
-    enabled: Boolean(selectedMatchId) && !loading && !error,
+    enabled: Boolean(selectedMatchId) && !loading && !error && !offlineCacheInfo && isOnline,
     lastSeqRef,
     onBall: handleIncomingBall,
     onCommentary: handleIncomingCommentary,
@@ -298,13 +349,46 @@ export default function MatchCentrePage({
         matches={matches}
         selectedMatch={match}
         onSelectMatch={(id) => loadInitialData(id)}
-        connectionState={connectionState}
+        connectionState={offlineCacheInfo || !isOnline ? 'disconnected' : connectionState}
         reconnectAttempt={reconnectAttempt}
         onReconnect={reconnectNow}
         pushSupported={typeof Notification !== 'undefined'}
         pushEnabled={pushEnabled}
         onEnablePush={handleEnableWicketAlerts}
       />
+
+      {(offlineCacheInfo || !isOnline) && (
+        <div
+          role="status"
+          className="bg-amber-50 border-2 border-amber-300 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span aria-hidden="true" className="text-lg shrink-0">
+              📴
+            </span>
+            <p className="text-xs sm:text-sm font-bold text-amber-950">
+              Offline · Showing cached score
+              {offlineCacheInfo?.cachedAt && (
+                <span className="font-medium text-amber-800 ml-1.5">
+                  (saved{' '}
+                  {new Date(offlineCacheInfo.cachedAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                  )
+                </span>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadInitialData(selectedMatchId)}
+            className="px-3 py-1 rounded-xl bg-white hover:bg-amber-100 text-amber-900 text-xs font-extrabold border border-amber-300 shrink-0 cursor-pointer"
+          >
+            Retry Live
+          </button>
+        </div>
+      )}
 
       {wicketAlert && (
         <div

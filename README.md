@@ -19,16 +19,16 @@ A real-time cricket match centre built for **India AI Open 2026 (Full Stack Deve
 
 ## Safe Test Login Accounts
 
-For local evaluation, seed the demo match and two non-production test accounts:
+For local evaluation, seed the demo match and local test accounts (`SEED_ADMIN_PASSWORD` is required and never hardcoded):
 
 ```bash
-npm run seed --workspace=server
+SEED_ADMIN_PASSWORD="your-strong-local-admin-password" npm run seed --workspace=server
 ```
 
 | Role | Email | Password |
 | --- | --- | --- |
 | `FAN` | `fan@krikbuzz.demo` | `FanPass2026!` |
-| `ADMIN` | `admin@krikbuzz.demo` | `AdminPass2026!` |
+| `ADMIN` | `admin@krikbuzz.demo` | Set via `SEED_ADMIN_PASSWORD` (not stored in repo) |
 
 ## Tech Stack
 

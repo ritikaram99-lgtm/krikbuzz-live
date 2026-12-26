@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="kbGrad" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5B3DF5" />
+      <stop offset="100%" stop-color="#3730A3" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#kbGrad)" />
+  <path d="M40 30v68M64 30v68M88 30v68" stroke="#B8F135" stroke-width="10" stroke-linecap="round" />
+  <path d="M34 30h24M70 30h24" stroke="#FBBF24" stroke-width="8" stroke-linecap="round" />
+  <circle cx="94" cy="88" r="18" fill="#EF4444" stroke="#FFFFFF" stroke-width="6" />
+</svg>

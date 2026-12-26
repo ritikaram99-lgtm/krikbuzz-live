@@ -29,7 +29,7 @@ flowchart LR
 
 ## 1. Data Model (`server/prisma/schema.prisma`)
 
-- **`User`:** `id`, `name`, `email` (unique, normalized lowercase), `passwordHash` (bcrypt, max 72 UTF-8 bytes), `role` (`FAN` | `ADMIN`).
+- **`User`:** `id`, `name`, `email` (unique, normalized lowercase), `passwordHash` (bcrypt; signup enforces `8+` chars and `<= 72` UTF-8 bytes), `role` (`FAN` | `ADMIN`).
 - **`Match`:** `id` (`"demo"` for continuous match), `name`, `teamA`, `teamB`, `status` (`UPCOMING` | `LIVE` | `COMPLETED`), `totalOvers`, `cycle`, `currentInnings`, `totalRuns`, `wickets`, `legalBalls`, `extras`, `lastSequence`, `striker`, `nonStriker`, `bowler`.
 - **`Ball`:** Linked to `Match` (`onDelete: Cascade`), `cycle`, `innings`, `sequenceNumber` (`@@unique([matchId, sequenceNumber])`), `over`, `ballInOver`, `batter`, `bowler`, `runs`, `extras`, `extraType` (`NONE` | `WIDE` | `NO_BALL` | `BYE` | `LEG_BYE`), `isWicket`, `wicketType`, `dismissedPlayer`, `isLegal`, `commentary`, `commentarySource`.
 - **`Prediction`:** Linked to `Match` and `User`, `cycle`, `innings`, `over`, `bucket` (`0-5` | `6-10` | `11+`), `status` (`PENDING` | `SCORED`), `actualRuns`, `actualBucket`, `pointsAwarded`, `scoredAt`. Enforces `@@unique([matchId, cycle, userId, innings, over])`.
@@ -70,7 +70,7 @@ flowchart LR
 ## 5. Fan Chat Rate Limiting & AI Moderation (`chatService.js`, `moderationService.js`)
 
 - **Rate Limit:** `rateLimiter.js` enforces at most `5` messages per `10` seconds per `(userId, matchId)` (`HTTP 429` with `Retry-After`).
-- **Moderation:** Before persistence or broadcast, `moderateMessage` checks Gemini (when configured and within budget/cooldown) and falls back to `localFallbackModeration` on timeout, `429`, or error—blocking abusive messages with `HTTP 422` even when Gemini is offline.
+- **Moderation:** Before persistence or broadcast, `moderateMessage` calls Gemini (when configured and within budget/cooldown) and falls back to `localFallbackModeration` on timeout, `429`, or error—blocking explicit high-severity violent, self-harm, and profanity regex patterns with `HTTP 422` even when Gemini is offline (note: fallback regexes are narrower than full AI moderation).
 
 ---
 

@@ -21,7 +21,7 @@ A real-time cricket match centre built for **India AI Open 2026 (Full Stack Deve
 
 | Requirement | Feature | Status | Implementation Highlights |
 | :-: | :--- | :--- | :--- |
-| **M1** | Auth & Role Enforcement | Implemented & Verified | Signup/login, bcrypt (with 72-byte UTF-8 check), `HS256` JWT, DB-backed `authenticate` + `authorize('FAN' \| 'ADMIN')` |
+| **M1** | Auth & Role Enforcement | Implemented & Verified | Signup/login, bcrypt (8+ chars, max 72 UTF-8 bytes), `HS256` JWT, DB-backed `authenticate` + `authorize('FAN' \| 'ADMIN')` |
 | **M2** | Live Feed & Scoring | Implemented & Verified | Persistent `Match`/`Ball` models, ACID `recordDelivery`, legal-ball overs, run rate, 3s looping `demo` match, `ADMIN` `POST /api/matches/:id/simulate` |
 | **M3** | WebSocket & Replay | Implemented & Verified (Local) | Raw `/ws?matchId=<id>&since=<seq>`, `REPLAYING → liveBuffer → LIVE` zero-gap/zero-dupe handoff, 50-client `<1s` fanout verified locally |
 | **M4** | Predictions & Leaderboard | Implemented & Verified | Cycle-aware locking (even on `WIDE`/`NO_BALL`), `@@unique([matchId, cycle, userId, innings, over])`, 10/3/0 scoring, `GET /api/leaderboard` & `GET /api/matches/:id/leaderboard` |
@@ -90,20 +90,22 @@ krikbuzz-live/
 
 ## Evaluator Demo Account & Secure Admin Setup
 
-To seed the `demo` match and local test accounts, `SEED_ADMIN_PASSWORD` is **required** (8–72 UTF-8 bytes) and is never hardcoded in the repository:
+To evaluate the **live deployed site** (`https://krikbuzz-live-web-6ywf.onrender.com`), click **Fan Sign In → Create Fan Account** (or call `POST /api/auth/signup` with a password of at least `8` characters and at most `72` UTF-8 bytes) to register your own `FAN` account.
+
+For **local development**, running the seed script creates the `demo` match and local test accounts (`SEED_ADMIN_PASSWORD` is **required**, 8–72 UTF-8 bytes, and never hardcoded):
 
 ```bash
 SEED_ADMIN_PASSWORD="your-strong-local-admin-password" npm run seed --workspace=server
 ```
 
-- **Safe Demo FAN Account:** `fan@krikbuzz.demo` / `FanPass2026!` (or register any new `FAN` account via `POST /api/auth/signup`).
-- **ADMIN Account (`admin@krikbuzz.demo`):** Password is set exclusively via `SEED_ADMIN_PASSWORD` when running the seed script. Existing users in PostgreSQL are never overwritten (`upsert` with `update: {}`).
+- **Local Seed FAN Account:** `fan@krikbuzz.demo` / `FanPass2026!` *(created only when `npm run seed` is run locally; not guaranteed to exist in production)*.
+- **Local Seed ADMIN Account (`admin@krikbuzz.demo`):** Password is set exclusively via `SEED_ADMIN_PASSWORD`. Existing users in PostgreSQL are never overwritten (`upsert` with `update: {}`).
 
 ## AI Features, Gemini Budgets & Fallbacks
 
 - **Smart Commentary (`commentaryService.js`):** Routine deliveries (dots, singles, twos, threes, routine extras) use immediate deterministic commentary (`0` Gemini calls). Wickets, boundaries (`4`/`6`), over-ends, and 50-run milestones prioritize Gemini asynchronously (with `GEMINI_COMMENTARY_COOLDOWN_MS=15000`), never blocking ball persistence or WebSocket fanout.
 - **Grounded Ask Match (`askMatchService.js`):** General cricket-rule answers (`Cricket Knowledge`) are cached in memory for reuse; live match statistics and tactical analysis are always computed from PostgreSQL `Match`/`Ball` data and never cached as static text. Out-of-scope questions are refused honestly.
-- **Moderation (`moderationService.js`):** Uses Gemini when within budget/available and falls back to deterministic regex safety rules (`HTTP 422`) so abusive chat is never silently allowed during quota outages.
+- **Moderation (`moderationService.js`):** Uses Gemini when configured and within budget/cooldown (`HTTP 422` on rejection). When Gemini is unavailable, `localFallbackModeration` enforces explicit high-severity regex rules (violent threats, self-harm, and explicit profanity) rather than full AI semantic moderation, ensuring obvious abuse is still blocked without silently failing open.
 - **Budget & 429 Cooldown (`geminiClient.js`):** Enforces `GEMINI_GLOBAL_BUDGET_PER_MIN=12`, `GEMINI_MATCH_BUDGET_PER_MIN=8`, `3000ms` timeouts, and a `60000ms` cooldown after `HTTP 429`. UI badges (`Gemini ✨` vs `Fallback`) always reflect the true response source.
 
 ## PWA Installation & Offline Verification

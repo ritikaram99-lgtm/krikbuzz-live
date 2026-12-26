@@ -36,7 +36,7 @@ Registers a new `FAN` account. Any `role` field supplied by the client is ignore
 - **Validation Rules:**
   - `name`: 2–80 characters (trimmed)
   - `email`: valid email address (trimmed and normalized to lowercase)
-  - `password`: 8–128 characters
+  - `password`: at least 8 characters and at most 72 UTF-8 bytes (`Buffer.byteLength(password, 'utf8') <= 72` to prevent silent `bcrypt` truncation)
 - **Response `201 Created`:**
   ```json
   {
@@ -205,6 +205,34 @@ Returns recent persisted ball commentary for the match.
 - **Authentication:** None
 - **Response `200 OK`:** `{ "matchId": "demo", "commentary": [ ... ] }`
 
+### `GET /api/matches/:id/summary`
+
+Returns the latest generated 3-highlight AI innings summary for the match (generated once per completed `(matchId, cycle, innings)`).
+
+- **Authentication:** None
+- **Response `200 OK`:**
+  ```json
+  {
+    "matchId": "demo",
+    "summary": {
+      "matchId": "demo",
+      "cycle": 1,
+      "innings": 1,
+      "summary": "India XI posted 175/6 (20.0 ov).",
+      "highlights": [
+        "India XI finished Innings 1 at 175/6 in 20.0 overs (CRR 8.75).",
+        "Top scorer: V. Kohli with 64 runs (6 fours, 3 sixes across 14 team boundaries).",
+        "Leading wicket-taker: P. Cummins claimed 3 wickets."
+      ],
+      "source": "gemini",
+      "createdAt": "2026-12-26T12:00:00.000Z"
+    }
+  }
+  ```
+  *(If no innings has completed in the current server lifecycle yet, `summary` is `null`.)*
+- **Errors:**
+  - `404 Not Found` — Match not found
+
 ### `POST /api/matches/:id/ask`
 
 Answers a fan's question grounded in persisted match and delivery data.
@@ -212,7 +240,47 @@ Answers a fan's question grounded in persisted match and delivery data.
 - **Authentication:** Required
 - **Rate Limit:** 5 questions per 30 seconds per user per match (`429` with `Retry-After`)
 - **Request Body:** `{ "question": "What is India's current run rate?" }` (`3–300` chars)
-- **Response `200 OK`:** `{ "matchId": "demo", "question": "...", "answer": "...", "source": "gemini", "contextSummary": { "innings": 1, "score": "22/0", "overs": "2.0", "runRate": 11 } }`
+- **Response `200 OK`:** `{ "matchId": "demo", "question": "...", "answer": "...", "category": "Live Match Data", "source": "gemini", "contextSummary": { "innings": 1, "score": "22/0", "overs": "2.0", "runRate": 11 } }`
+
+## Admin Match Simulation
+
+### `POST /api/matches/:id/simulate`
+
+Generates, persists, and broadcasts **one** delivery for a `LIVE` match using the deterministic simulator and transactional scoring flow, without starting a background simulator loop.
+
+- **Authentication:** Required (`ADMIN` role only)
+- **Request Body:** None
+- **Response `201 Created`:**
+  ```json
+  {
+    "ball": {
+      "id": "cl...",
+      "matchId": "demo",
+      "cycle": 1,
+      "innings": 1,
+      "sequenceNumber": 11,
+      "over": 1,
+      "ballInOver": 5,
+      "batter": "R. Sharma",
+      "bowler": "M. Starc",
+      "runs": 4,
+      "extras": 0,
+      "extraType": "NONE",
+      "isWicket": false,
+      "isLegal": true
+    },
+    "match": {
+      "id": "demo",
+      "status": "LIVE",
+      "scoreboard": { "totalRuns": 26, "wickets": 0, "overs": "1.5", "lastSequence": 11 }
+    }
+  }
+  ```
+- **Errors:**
+  - `401 Unauthorized` — Missing or invalid bearer token
+  - `403 Forbidden` — Authenticated user is not `ADMIN`
+  - `404 Not Found` — Match not found
+  - `409 Conflict` — Match is not `LIVE`
 
 ## Over Predictions
 
@@ -257,6 +325,16 @@ Returns ranked users aggregated from `SCORED` predictions.
   }
   ```
 
+### `GET /api/matches/:id/leaderboard?limit=20&offset=0`
+
+Returns ranked users aggregated from `SCORED` predictions for the specified match (`:id`), reusing the same aggregation and tie-breaking rules as `GET /api/leaderboard`.
+
+- **Authentication:** None
+- **Response `200 OK`:** Same `{ "entries": [...], "pagination": { ... } }` format as `GET /api/leaderboard`.
+- **Errors:**
+  - `400 Bad Request` — Invalid `limit` or `offset` query parameter
+  - `404 Not Found` — Match not found
+
 ## Fan Chat
 
 ### `POST /api/matches/:id/chat`
@@ -265,7 +343,7 @@ Moderates, persists, and broadcasts a fan chat message.
 
 - **Authentication:** Required
 - **Rate Limit:** 5 messages per 10 seconds per user per match (`429` with `Retry-After`)
-- **Moderation:** Gemini AI (with local fallback); blocked content returns `422` and is neither persisted nor broadcast.
+- **Moderation:** Gemini AI primary; when Gemini is unconfigured, in cooldown, or over budget, `localFallbackModeration` checks explicit high-severity regex patterns (violent threats, self-harm, and explicit profanity). Rejected content returns `422` and is neither persisted nor broadcast.
 - **Response `201 Created`:** `{ "message": { "id": "...", "matchId": "...", "userId": "...", "userName": "...", "text": "...", "createdAt": "..." } }`
 
 ### `GET /api/matches/:id/chat?limit=50&before=<iso>`

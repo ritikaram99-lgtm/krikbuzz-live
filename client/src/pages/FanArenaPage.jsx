@@ -191,7 +191,7 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
           appendMessageIfNew(msg);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [appendMessageIfNew, isAuthenticated, selectedMatchId, token]);
 
   const { connectionState, reconnectAttempt, reconnectNow } = useMatchSocket({
@@ -503,7 +503,7 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={handleComposerKeyDown}
-                  placeholder="Cheer on the match... (Enter to send)"
+                  placeholder="Cheer on the match..."
                   className="w-full resize-none px-4 py-3 rounded-2xl bg-slate-100/90 border border-slate-200 focus:bg-white focus:border-[#5B3DF5] focus:outline-none text-sm font-medium text-slate-800 placeholder:text-slate-400"
                 />
               </div>
@@ -520,9 +520,8 @@ export default function FanArenaPage({ preferredMatchId = null, onMatchSelected 
             <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
               <span>AI-moderated chat · Keep it respectful</span>
               <span
-                className={`tabular-nums ${
-                  draft.length >= MAX_MESSAGE_LENGTH ? 'text-amber-600 font-bold' : ''
-                }`}
+                className={`tabular-nums ${draft.length >= MAX_MESSAGE_LENGTH ? 'text-amber-600 font-bold' : ''
+                  }`}
               >
                 {draft.length} / {MAX_MESSAGE_LENGTH}
               </span>

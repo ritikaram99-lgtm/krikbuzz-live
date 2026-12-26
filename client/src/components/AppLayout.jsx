@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
+import AuthPanel from './AuthPanel.jsx';
 import { StatusBadge } from './ui.jsx';
 
 const NAV_ITEMS = [
@@ -28,6 +29,24 @@ export default function AppLayout({
 }) {
   const { isAuthenticated, user, logout } = useAuth();
   const [installPrompt, setInstallPrompt] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      setAuthModalOpen(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!authModalOpen) return undefined;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setAuthModalOpen(false);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [authModalOpen]);
 
   useEffect(() => {
     function handleBeforeInstall(event) {
@@ -233,7 +252,7 @@ export default function AppLayout({
             ) : (
               <button
                 type="button"
-                onClick={() => handleNavClick(NAV_ITEMS[1])}
+                onClick={() => setAuthModalOpen(true)}
                 className="rounded-full bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3.5 py-1.5 text-xs font-extrabold text-[#5B3DF5] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#5B3DF5]"
               >
                 Fan Sign In
@@ -277,6 +296,35 @@ export default function AppLayout({
           })}
         </div>
       </nav>
+
+      {/* Preserved-Context Authentication Modal */}
+      {authModalOpen && !isAuthenticated && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fan authentication"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAuthModalOpen(false);
+          }}
+        >
+          <div className="relative w-full max-w-md max-h-[92dvh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(false)}
+              aria-label="Close sign in modal"
+              className="absolute right-3 top-3 z-10 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#5B3DF5]"
+            >
+              ✕
+            </button>
+            <AuthPanel
+              title="Sign in to Krikbuzz Live"
+              subtitle="Sign in or create a fan account without leaving your current view."
+              onSuccess={() => setAuthModalOpen(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

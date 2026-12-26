@@ -661,7 +661,7 @@ export default function FloatingCricketAI({ matchId = null }) {
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Ask about rules, live stats, or tactics..."
-                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-slate-100/90 border-2 border-slate-200/80 focus:bg-white focus:border-[#5B3DF5] focus:outline-none text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-slate-100/90 border-2 border-slate-200/80 focus:bg-white focus:border-[#5B3DF5] focus:outline-none text-base sm:text-sm font-medium text-slate-800 placeholder:text-slate-400"
                 />
                 {speechSupported && (
                   <button
